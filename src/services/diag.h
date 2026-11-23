@@ -49,6 +49,7 @@ public:
 private:
     FetchKind kind_;
     uint32_t  base_;
+    uint32_t  base_psram_;
 };
 
 // JSON object members (no leading/trailing comma, no braces) for /status.

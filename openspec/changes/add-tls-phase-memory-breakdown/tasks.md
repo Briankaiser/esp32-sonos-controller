@@ -6,9 +6,12 @@
 - [x] 1.4 Log `fetch_mem` in `scripts/heap_log.py` and show it in the report
 - [ ] 1.5 Update the Kitchen investigation doc with the findings
 
+- [ ] 1.6 Report `max`, `avg`, `big` per phase and TLS connect PSRAM-allocation stats (spec revised 2026-11-23)
+
 ## 2. Verification
 
 - [x] 2.1 Both PlatformIO envs build (`crowpanel_21_round`, `ref_rect_stub`)
 - [x] 2.2 `openspec validate --all --strict` is clean
 - [x] 2.3 Hardware check: `/status` shows plausible `fetch_mem` after art and lyrics fetches
+- [ ] 2.5 Hardware check of the revised fields on both controllers
 - [x] 2.4 Add a `CHANGELOG.md` entry under `## [Unreleased]` only if the field is user-visible

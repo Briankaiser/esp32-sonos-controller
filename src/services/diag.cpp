@@ -1,4 +1,5 @@
 #include "diag.h"
+#include "tls_mem.h"
 
 #include <atomic>
 #include <esp_heap_caps.h>
@@ -43,7 +44,14 @@ volatile uint32_t     s_fail_caps = 0;
 const char* volatile  s_fail_fn   = nullptr;
 char                  s_fail_task[16] = {0};
 
-int32_t  s_fetch_drop[diag::kFetchKinds][diag::kFetchPhases];  // -1 = never reached
+constexpr uint32_t kBigDrop = 16 * 1024;
+int32_t  s_fetch_drop[diag::kFetchKinds][diag::kFetchPhases];  // max; -1 = never reached
+uint64_t s_fetch_sum[diag::kFetchKinds][diag::kFetchPhases];
+uint32_t s_fetch_n[diag::kFetchKinds][diag::kFetchPhases];
+uint32_t s_fetch_big[diag::kFetchKinds][diag::kFetchPhases];
+uint64_t s_ps_sum[diag::kFetchKinds];
+uint32_t s_ps_n[diag::kFetchKinds];
+uint32_t s_ps_max[diag::kFetchKinds];
 uint32_t s_fetch_count[diag::kFetchKinds];
 bool     s_fetch_init = false;
 const char* const kFetchNames[diag::kFetchKinds]  = {"art_tls", "art_plain", "lyrics"};
@@ -148,7 +156,11 @@ void diag::unmark(uint32_t bits) {
 }
 
 diag::FetchProbe::FetchProbe(FetchKind kind)
-    : kind_(kind), base_((uint32_t)heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) {}
+    : kind_(kind), base_((uint32_t)heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), base_psram_(0) {
+    unsigned ps = 0, fb = 0;
+    tls_mem::stats(ps, fb);
+    base_psram_ = ps;
+}
 
 diag::FetchProbe::~FetchProbe() {
     portENTER_CRITICAL(&s_mux);
@@ -160,9 +172,20 @@ diag::FetchProbe::~FetchProbe() {
 void diag::FetchProbe::at(FetchPhase phase) {
     uint32_t now  = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
     int32_t  drop = now >= base_ ? 0 : (int32_t)(base_ - now);
+    unsigned ps = 0, fb = 0;
+    if (phase == kPhaseConnect) tls_mem::stats(ps, fb);
+    uint32_t ps_delta = ps >= base_psram_ ? ps - base_psram_ : 0;
     portENTER_CRITICAL(&s_mux);
     fetch_init_locked();
     if (drop > s_fetch_drop[kind_][phase]) s_fetch_drop[kind_][phase] = drop;
+    s_fetch_sum[kind_][phase] += (uint32_t)drop;
+    s_fetch_n[kind_][phase]++;
+    if ((uint32_t)drop >= kBigDrop) s_fetch_big[kind_][phase]++;
+    if (phase == kPhaseConnect) {
+        s_ps_sum[kind_] += ps_delta;
+        s_ps_n[kind_]++;
+        if (ps_delta > s_ps_max[kind_]) s_ps_max[kind_] = ps_delta;
+    }
     portEXIT_CRITICAL(&s_mux);
 }
 
@@ -184,18 +207,37 @@ String diag::json_fragment() {
            ", \"fn\": \"" + String(s_fail_fn ? s_fail_fn : "") +
            "\", \"task\": \"" + String(s_fail_task) + "\"},\n";
     int32_t  drop[kFetchKinds][kFetchPhases];
-    uint32_t cnt[kFetchKinds];
+    uint64_t sum[kFetchKinds][kFetchPhases];
+    uint32_t n[kFetchKinds][kFetchPhases], big[kFetchKinds][kFetchPhases];
+    uint64_t pssum[kFetchKinds];
+    uint32_t psn[kFetchKinds], psmax[kFetchKinds], cnt[kFetchKinds];
     portENTER_CRITICAL(&s_mux);
     fetch_init_locked();
     memcpy(drop, s_fetch_drop, sizeof(drop));
+    memcpy(sum, s_fetch_sum, sizeof(sum));
+    memcpy(n, s_fetch_n, sizeof(n));
+    memcpy(big, s_fetch_big, sizeof(big));
+    memcpy(pssum, s_ps_sum, sizeof(pssum));
+    memcpy(psn, s_ps_n, sizeof(psn));
+    memcpy(psmax, s_ps_max, sizeof(psmax));
     memcpy(cnt, s_fetch_count, sizeof(cnt));
     portEXIT_CRITICAL(&s_mux);
     out += "  \"fetch_mem\": {";
     for (int k = 0; k < kFetchKinds; k++) {
         out += String(k ? ", " : "") + "\"" + kFetchNames[k] + "\": {\"count\": " + String((unsigned)cnt[k]);
         for (int ph = 0; ph < kFetchPhases; ph++) {
-            out += String(", \"") + kPhaseNames[ph] + "\": ";
-            out += drop[k][ph] < 0 ? String("null") : String((unsigned)drop[k][ph]);
+            out += String(", \"") + kPhaseNames[ph] + "\": {";
+            if (n[k][ph]) {
+                out += "\"max\": " + String((unsigned)drop[k][ph]) +
+                       ", \"avg\": " + String((unsigned)(sum[k][ph] / n[k][ph]));
+            } else {
+                out += "\"max\": null, \"avg\": null";
+            }
+            out += ", \"big\": " + String((unsigned)big[k][ph]) + "}";
+        }
+        if (k != kFetchArtPlain) {
+            out += ", \"connect_psram_avg\": " + (psn[k] ? String((unsigned)(pssum[k] / psn[k])) : String("null"));
+            out += ", \"connect_psram_max\": " + (psn[k] ? String((unsigned)psmax[k]) : String("null"));
         }
         out += "}";
     }

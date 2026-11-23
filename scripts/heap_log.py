@@ -166,9 +166,19 @@ def analyze():
                 last["wifi_bssid"], last.get("wifi_channel"), last.get("wifi_reselects")))
         fm = last.get("fetch_mem") or {}
         for kind, v in sorted(fm.items()):
-            if v and v.get("count"):
-                lines.append("  fetch_mem %-9s n=%-5s max internal drop: connect=%s first_read=%s done=%s" % (
-                    kind, v["count"], v.get("connect"), v.get("first_read"), v.get("done")))
+            if not (v and v.get("count")):
+                continue
+            def ph(name):
+                x = v.get(name)
+                if isinstance(x, dict):
+                    return "%s/%s/%s" % (x.get("max"), x.get("avg"), x.get("big"))
+                return str(x)  # older firmware: bare max
+            extra = ""
+            if v.get("connect_psram_avg") is not None:
+                extra = "  tls connect psram allocs avg=%s max=%s" % (
+                    v.get("connect_psram_avg"), v.get("connect_psram_max"))
+            lines.append("  fetch_mem %-9s n=%-5s drop max/avg/big: connect=%s first_read=%s done=%s%s" % (
+                kind, v["count"], ph("connect"), ph("first_read"), ph("done"), extra))
         dips = last.get("heap_dips") or []
         lines.append("  dips since boot: %s   alloc failures: %s" % (
             last.get("dip_count", "n/a"), last.get("alloc_fail_count", "n/a")))

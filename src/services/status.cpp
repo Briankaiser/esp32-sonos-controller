@@ -34,7 +34,9 @@ static void handle_get_status() {
                                 : String("");
     const char* source    = sonos::eventing::healthy() ? "gena" : "polling";
 
-    String json = "{\n";
+    String json;
+    json.reserve(3584);  // whole response is ~2.5 KB; one allocation, no regrowth
+    json = "{\n";
     json += "  \"device\": \"opensonos-controller\",\n";
     json += "  \"firmware_version\": " + json_str(fw::version()) + ",\n";
     json += "  \"board\": " + json_str(fw::board()) + ",\n";

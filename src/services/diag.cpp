@@ -199,7 +199,7 @@ String diag::json_fragment() {
     portEXIT_CRITICAL(&s_mux);
 
     String out;
-    out.reserve(1024);
+    out.reserve(2048);   // fetch_mem + dip ring; avoids regrowth while heap is tight
     out += "  \"dip_count\": " + String((unsigned)total) + ",\n";
     out += "  \"alloc_fail_count\": " + String((unsigned)s_fail_count.load()) + ",\n";
     out += "  \"alloc_fail_last\": {\"size\": " + String((unsigned)s_fail_size) +

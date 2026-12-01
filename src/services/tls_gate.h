@@ -10,6 +10,10 @@ namespace tls_gate {
 bool acquire(uint32_t timeout_ms);
 void release();
 
+// Secure fetches wait (bounded) for internal-RAM headroom inside acquire();
+// counts since boot for /status.
+void headroom_stats(unsigned& waited, unsigned& gave_up);
+
 class Guard {
 public:
     // engage=false makes the guard a no-op (plain-HTTP fetches don't need it).

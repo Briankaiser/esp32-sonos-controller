@@ -2,6 +2,7 @@
 #include "prefs.h"
 #include "fw_version.h"
 #include "diag.h"
+#include "tls_gate.h"
 #include "tls_mem.h"
 #include "wifi_roam.h"
 #include "../app/sonos/state.h"
@@ -64,6 +65,10 @@ static void handle_get_status() {
     tls_mem::stats(tls_psram, tls_fallback);
     json += "  \"tls_psram_allocs\": " + String(tls_psram) + ",\n";
     json += "  \"tls_fallback_allocs\": " + String(tls_fallback) + ",\n";
+    unsigned hr_waited, hr_gave_up;
+    tls_gate::headroom_stats(hr_waited, hr_gave_up);
+    json += "  \"tls_headroom_waited\": " + String(hr_waited) + ",\n";
+    json += "  \"tls_headroom_gave_up\": " + String(hr_gave_up) + ",\n";
     json += diag::json_fragment() + "\n";
     json += "}";
 

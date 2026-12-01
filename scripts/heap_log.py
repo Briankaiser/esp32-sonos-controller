@@ -30,7 +30,8 @@ LOW_INTERNAL_FREE = 40 * 1024
 LOW_LARGEST_BLOCK = 20 * 1024
 EXTRA_FIELDS = ["dip_count", "alloc_fail_count", "alloc_fail_last", "heap_dips",
                 "tls_psram_allocs", "tls_fallback_allocs", "wifi_rssi",
-                "wifi_bssid", "wifi_channel", "wifi_reselects", "fetch_mem"]
+                "wifi_bssid", "wifi_channel", "wifi_reselects", "fetch_mem",
+                "tls_headroom_waited", "tls_headroom_gave_up"]
 MIN_FREE_FLOOR = 4 * 1024             # low-water mark below this = near-OOM at some point
 
 
@@ -164,6 +165,9 @@ def analyze():
         if last.get("wifi_bssid"):
             lines.append("  wifi node: %s ch%s  reselects=%s" % (
                 last["wifi_bssid"], last.get("wifi_channel"), last.get("wifi_reselects")))
+        if last.get("tls_headroom_waited") is not None:
+            lines.append("  tls headroom waits=%s gave_up=%s" % (
+                last.get("tls_headroom_waited"), last.get("tls_headroom_gave_up")))
         fm = last.get("fetch_mem") or {}
         for kind, v in sorted(fm.items()):
             if not (v and v.get("count")):

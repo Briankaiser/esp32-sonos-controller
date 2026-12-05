@@ -31,7 +31,8 @@ LOW_LARGEST_BLOCK = 20 * 1024
 EXTRA_FIELDS = ["dip_count", "alloc_fail_count", "alloc_fail_last", "heap_dips",
                 "tls_psram_allocs", "tls_fallback_allocs", "wifi_rssi",
                 "wifi_bssid", "wifi_channel", "wifi_reselects", "fetch_mem",
-                "tls_headroom_waited", "tls_headroom_gave_up"]
+                "tls_headroom_waited", "tls_headroom_gave_up",
+                "wifi_power_save"]
 MIN_FREE_FLOOR = 4 * 1024             # low-water mark below this = near-OOM at some point
 
 

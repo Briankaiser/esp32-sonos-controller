@@ -483,6 +483,10 @@ void setup() {
     // Mesh networks advertise one name from several nodes. The default joins the
     // first node that answers; scan every channel and join the strongest instead.
     // The same settings govern automatic reconnects after the initial join.
+    // Mains-powered: keep the radio awake. Modem power save makes the access
+    // point release held frames in beacon-aligned bursts, which fill the WiFi
+    // driver's internal-RAM receive buffers at once.
+    WiFi.setSleep(false);
     WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
     WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
     {

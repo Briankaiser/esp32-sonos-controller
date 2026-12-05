@@ -51,6 +51,10 @@ static void handle_get_status() {
     json += "  \"wifi_channel\": " + (connected ? String((int)WiFi.channel()) : String("null")) + ",\n";
     json += "  \"wifi_reselects\": " + String((unsigned)wifi_roam::reselect_count()) + ",\n";
     json += "  \"wifi_rssi\": " + (connected ? String((int)WiFi.RSSI()) : String("null")) + ",\n";
+    {
+        wifi_ps_type_t ps = WiFi.getSleep();
+        json += String("  \"wifi_power_save\": \"") + (ps == WIFI_PS_NONE ? "none" : ps == WIFI_PS_MIN_MODEM ? "min_modem" : "max_modem") + "\",\n";
+    }
     json += "  \"speaker_count\": " + String((int)st.speakers.size()) + ",\n";
     json += "  \"home_room_name\": " + json_str(home_name) + ",\n";
     json += "  \"home_room_uuid\": " + json_str(home_uuid) + ",\n";

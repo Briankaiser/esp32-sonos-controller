@@ -23,3 +23,5 @@ src/services/fw_version_generated.h
 secrets.h
 credentials.h
 *.env
+__pycache__/
+*.pyc

@@ -76,9 +76,9 @@
 
 ## 11. Verification
 
-- [ ] 11.1 Both PlatformIO envs build (`crowpanel_21_round`, `ref_rect_stub`)
-- [ ] 11.2 `pio test -e test_native` passes
-- [ ] 11.3 `openspec validate --all --strict` is clean
+- [x] 11.1 Both PlatformIO envs build (`crowpanel_21_round`, `ref_rect_stub`)
+- [x] 11.2 `pio test -e test_native` passes
+- [x] 11.3 `openspec validate --all --strict` is clean
 - [ ] 11.4 Hardware: enable on a bench unit with the mock server; verify notice, install, reboot, confirmation, `/status` fields
 - [ ] 11.5 Hardware: bad signature, tampered image, downgrade, rc-on-production and wrong-board all refuse without changing the running image
 - [ ] 11.6 Hardware: forced crash on the new image rolls back; second rollback blocks the version; LAN install clears the block

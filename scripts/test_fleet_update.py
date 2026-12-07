@@ -44,11 +44,14 @@ class MockController:
     (None = never flips, to exercise the verification timeout / abort path)."""
 
     def __init__(self, room="Kitchen", version="old", flip_to="new", password="pw",
-                 device="opensonos-controller", board="crowpanel_21_round"):
+                 device="opensonos-controller", board="crowpanel_21_round", modern=False):
         self.room, self.version, self.flip_to = room, version, flip_to
         self.password, self.device = password, device
         self.board = board
+        self.modern = modern          # reports online_update state (supports signed uploads)
         self.uploads = 0
+        self.last_body = b""
+        self.last_headers = {}
 
     def start(self):
         ctrl = self
@@ -71,6 +74,8 @@ class MockController:
                     }
                     if ctrl.board is not None:
                         status["board"] = ctrl.board
+                    if ctrl.modern:
+                        status["online_update"] = {"enabled": False}
                     self._send(200, json.dumps(status).encode())
                 else:
                     self._send(404)
@@ -79,10 +84,12 @@ class MockController:
                 if self.path != "/update":
                     self._send(404); return
                 n = int(self.headers.get("Content-Length", 0))
-                self.rfile.read(n)
+                body = self.rfile.read(n)
                 if self.headers.get("X-OTA-Password") != ctrl.password:
                     self._send(401, b"Unauthorized", "text/plain"); return
                 ctrl.uploads += 1
+                ctrl.last_body = body
+                ctrl.last_headers = dict(self.headers)
                 if ctrl.flip_to is not None:
                     ctrl.version = ctrl.flip_to
                 self._send(200, b"OK", "text/plain")
@@ -233,7 +240,7 @@ class FleetUpdateTests(unittest.TestCase):
         orig = fu.discover
         fu.discover = lambda subnets, passes=2: [ctrl_info]
         try:
-            rc = fu.main(["--subnet", "127.0.0.1/32", "--yes", "--dry-run", binp])
+            rc = fu.main(["--subnet", "127.0.0.1/32", "--yes", "--dry-run", "--unsigned", binp])
         finally:
             fu.discover = orig
         self.assertEqual(rc, 1)
@@ -245,7 +252,7 @@ class FleetUpdateTests(unittest.TestCase):
         orig = fu.discover
         fu.discover = lambda subnets, passes=2: [ctrl_info]
         try:
-            rc = fu.main(["--subnet", "127.0.0.1/32", "--yes", "--dry-run", binp])
+            rc = fu.main(["--subnet", "127.0.0.1/32", "--yes", "--dry-run", "--unsigned", binp])
         finally:
             fu.discover = orig
         self.assertEqual(rc, 0)
@@ -258,7 +265,7 @@ class FleetUpdateTests(unittest.TestCase):
         fu.discover = lambda subnets, passes=2: [dict(c) for c in controllers]
         try:
             return fu.main(["--subnet", "127.0.0.1/32", "--yes", "--dry-run",
-                            *extra_args, binp])
+                            "--unsigned", *extra_args, binp])
         finally:
             fu.discover = orig
 
@@ -385,6 +392,146 @@ class FleetUpdateTests(unittest.TestCase):
         srv.close()
         self.assertFalse(ok)
         self.assertIn("timed out", msg)
+
+
+class ReleaseDeployTests(unittest.TestCase):
+    """Deploying signed releases: local directory, verification, per-board upload."""
+
+    @classmethod
+    def setUpClass(cls):
+        fu.SETTLE_FLOOR_S = 0
+        fu.VERIFY_POLL_INTERVAL_S = 0.02
+        fu.DISCOVER_PASS_DELAY_S = 0
+
+    def setUp(self):
+        import shutil
+        import release_keys as rk
+        import release_manifest as rm
+        self.rm = rm
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.trusted = os.path.join(self.tmp, "trusted")
+        keys = os.path.join(self.tmp, "keys")
+        rk.generate("primary", self.trusted, keys, encrypt=False, out=lambda *a: None)
+        self.private = rk.private_path(keys, "primary")
+        self.rel = os.path.join(self.tmp, "rel")
+        os.makedirs(self.rel)
+        self.images = {}
+        for board in ("crowpanel_21_round", "ref_rect_stub"):
+            img = make_bin("v1.3.0", size=512, board=board)
+            self.images[board] = img
+            payload = rm.build_payload("1.3.0", board, "https://example.com/%s.bin" % board, img)
+            with open(os.path.join(self.rel, "manifest-%s.signed" % board), "wb") as f:
+                f.write(rm.sign(payload, self.private, "primary"))
+            with open(os.path.join(self.rel, "opensonos-%s-1.3.0.bin" % board), "wb") as f:
+                f.write(img)
+        self.ctrl = MockController(version="v1.2.0", flip_to="v1.3.0", modern=True).start()
+        self.addCleanup(self.ctrl.stop)
+        fu.HTTP_PORT = self.ctrl.port
+        self.no_net = []
+        self._orig_get = fu.http_get
+        fu.http_get = lambda url, timeout=60: self.no_net.append(url) or (_ for _ in ()).throw(
+            fu.ReleaseProblem("no network in this test"))
+        self.addCleanup(setattr, fu, "http_get", self._orig_get)
+
+    def run_main(self, *args, controllers=None):
+        info = controllers or [{"ip": "127.0.0.1", "home_room_name": "Kitchen",
+                                "firmware_version": "v1.2.0", "board": "crowpanel_21_round",
+                                "online_update": {}}]
+        orig = fu.discover
+        fu.discover = lambda subnets, passes=2: [dict(c) for c in info]
+        os.environ["OPENSONOS_OTA_PASSWORD"] = "pw"
+        try:
+            return fu.main(["--subnet", "127.0.0.1/32", "--yes", "--timeout", "3",
+                            "--trusted-dir", self.trusted, *args])
+        finally:
+            fu.discover = orig
+
+    def test_local_directory_deploys_signed_pair_with_no_internet(self):
+        rc = self.run_main("--release-dir", self.rel)
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.no_net, [])
+        body = self.ctrl.last_body
+        self.assertLess(body.index(b'name="manifest"'), body.index(b'name="image"'))
+        self.assertIn(self.images["crowpanel_21_round"], body)
+        self.assertNotIn(self.images["ref_rect_stub"], body)          # its own board's image only
+        self.assertNotIn("X-OTA-Unsigned", self.ctrl.last_headers)
+
+    def test_tampered_image_sends_nothing(self):
+        path = os.path.join(self.rel, "opensonos-crowpanel_21_round-1.3.0.bin")
+        with open(path, "ab") as f:
+            f.write(b"x")
+        self.assertEqual(self.run_main("--release-dir", self.rel), 2)
+        self.assertEqual(self.ctrl.uploads, 0)
+
+    def test_bad_signature_sends_nothing(self):
+        path = os.path.join(self.rel, "manifest-ref_rect_stub.signed")
+        data = bytearray(open(path, "rb").read())
+        data[-5] ^= 0x01                                    # a payload byte
+        with open(path, "wb") as f:
+            f.write(bytes(data))
+        self.assertEqual(self.run_main("--release-dir", self.rel), 2)    # whole release refused
+        self.assertEqual(self.ctrl.uploads, 0)
+
+    def test_untrusted_key_sends_nothing(self):
+        os.remove(os.path.join(self.trusted, "primary.pem"))
+        self.assertEqual(self.run_main("--release-dir", self.rel), 2)
+        self.assertEqual(self.ctrl.uploads, 0)
+
+    def test_board_without_image_is_skipped(self):
+        rc = self.run_main("--release-dir", self.rel, controllers=[
+            {"ip": "127.0.0.1", "home_room_name": "A", "firmware_version": "v1.2.0",
+             "board": "other_board", "online_update": {}}])
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.ctrl.uploads, 0)
+
+    def test_bare_image_refused_without_override(self):
+        binp = os.path.join(self.tmp, "fw.bin")
+        open(binp, "wb").write(make_bin("v9", board="crowpanel_21_round"))
+        self.assertEqual(self.run_main(binp), 2)
+        self.assertEqual(self.ctrl.uploads, 0)
+
+    def test_unsigned_override_uses_unsigned_mode(self):
+        binp = os.path.join(self.tmp, "fw.bin")
+        open(binp, "wb").write(make_bin("v9", board="crowpanel_21_round"))
+        self.ctrl.flip_to = "v9"
+        self.assertEqual(self.run_main("--unsigned", binp), 0)
+        self.assertEqual(self.ctrl.last_headers.get("X-OTA-Unsigned"), "1")
+        self.assertIn(b'name="image"', self.ctrl.last_body)
+        self.assertNotIn(b'name="manifest"', self.ctrl.last_body)
+
+    def test_legacy_controller_gets_image_alone(self):
+        self.ctrl.modern = False
+        rc = self.run_main("--release-dir", self.rel, controllers=[
+            {"ip": "127.0.0.1", "home_room_name": "Old", "firmware_version": "v1.2.0",
+             "board": "crowpanel_21_round"}])
+        self.assertEqual(rc, 0)
+        self.assertIn(b'name="firmware"', self.ctrl.last_body)
+        self.assertNotIn(b'name="manifest"', self.ctrl.last_body)
+        self.assertIn(self.images["crowpanel_21_round"], self.ctrl.last_body)
+
+    def test_published_release_download_is_verified_then_deployed(self):
+        files = {}
+        for board in self.images:
+            files["https://github.com/x/manifest-%s.signed" % board] = None
+        served = {}
+        for board, img in self.images.items():
+            doc = open(os.path.join(self.rel, "manifest-%s.signed" % board), "rb").read()
+            served["%s/v1.3.0/manifest-%s.signed" % (fu.DOWNLOAD_BASE, board)] = doc
+            served["https://example.com/%s.bin" % board] = img
+        fu.http_get = lambda url, timeout=60: served[url]
+        self.assertEqual(self.run_main("--release", "1.3.0"), 0)
+        self.assertEqual(self.ctrl.uploads, 1)
+
+    def test_channel_download_with_tampered_image_sends_nothing(self):
+        served = {}
+        for board, img in self.images.items():
+            doc = open(os.path.join(self.rel, "manifest-%s.signed" % board), "rb").read()
+            served["%s/channel-production/manifest-%s.signed" % (fu.DOWNLOAD_BASE, board)] = doc
+            served["https://example.com/%s.bin" % board] = img + b"x"
+        fu.http_get = lambda url, timeout=60: served[url]
+        self.assertEqual(self.run_main("--channel", "production"), 2)
+        self.assertEqual(self.ctrl.uploads, 0)
 
 
 if __name__ == "__main__":

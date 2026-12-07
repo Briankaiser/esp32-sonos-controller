@@ -8,6 +8,8 @@
 #include "../../app/sonos/discovery.h"
 #include "../../app/lyrics/service.h"
 #include "../../services/prefs.h"
+#include "../../services/fw_version.h"
+#include "../../services/release/state.h"
 #include "../theme/accent.h"
 #include "list_btn.h"
 #include <algorithm>
@@ -20,6 +22,8 @@ static lv_obj_t* s_settings_overlay = nullptr;
 static lv_obj_t* s_room_btn         = nullptr;
 static lv_obj_t* s_gvol_btn         = nullptr;
 static lv_obj_t* s_lyrics_btn       = nullptr;
+static lv_obj_t* s_update_btn       = nullptr;
+static lv_obj_t* s_channel_btn      = nullptr;
 static lv_obj_t* s_picker           = nullptr;
 static lv_obj_t* s_group_overlay    = nullptr;
 
@@ -132,6 +136,8 @@ static void close_settings() {
     s_room_btn = nullptr;
     s_gvol_btn = nullptr;
     s_lyrics_btn = nullptr;
+    s_update_btn = nullptr;
+    s_channel_btn = nullptr;
     nav::clear_list();
 }
 
@@ -462,6 +468,36 @@ void screens::settings_open() {
         lv_obj_t* lbl = lv_obj_get_child(s_lyrics_btn, 0);
         if (lbl) lv_label_set_text(lbl, next ? "Lyrics: On" : "Lyrics: Off");
     }, LV_EVENT_CLICKED, nullptr);
+
+    // ── Online Updates toggle (off by default) ───────────────────────────────
+    s_update_btn = make_list_btn(list, prefs::online_update_enabled()
+                                           ? "Online Updates: On" : "Online Updates: Off");
+    lv_obj_add_event_cb(s_update_btn, [](lv_event_t*) {
+        bool next = !prefs::online_update_enabled();
+        prefs::set_online_update_enabled(next);
+        release::state::set_enabled(next);   // the update task picks this up without a restart
+        lv_obj_t* lbl = lv_obj_get_child(s_update_btn, 0);
+        if (lbl) lv_label_set_text(lbl, next ? "Online Updates: On" : "Online Updates: Off");
+    }, LV_EVENT_CLICKED, nullptr);
+
+    // ── Update Channel (production / prerelease) ─────────────────────────────
+    s_channel_btn = make_list_btn(list, prefs::update_channel() == 1
+                                            ? "Update Channel: Prerelease" : "Update Channel: Production");
+    lv_obj_add_event_cb(s_channel_btn, [](lv_event_t*) {
+        const uint8_t next = prefs::update_channel() == 1 ? 0 : 1;
+        prefs::set_update_channel(next);
+        release::state::set_channel(next == 1 ? release::Channel::kPrerelease
+                                              : release::Channel::kProduction);
+        lv_obj_t* lbl = lv_obj_get_child(s_channel_btn, 0);
+        if (lbl) lv_label_set_text(lbl, next == 1 ? "Update Channel: Prerelease"
+                                                  : "Update Channel: Production");
+    }, LV_EVENT_CLICKED, nullptr);
+
+    // ── Running firmware version — read-only ─────────────────────────────────
+    String fw_text = String("Firmware: ") + fw::version();
+    lv_obj_t* fw_lbl = lv_list_add_text(list, fw_text.c_str());
+    lv_obj_set_style_text_font(fw_lbl, font(FontRole::Caption), 0);
+    lv_obj_set_style_text_color(fw_lbl, lv_color_hex(0x888888), 0);
 
     // ── Device IP + SSID — debug aid, not interactive ────────────────────────
     String ip_text = "IP: " + WiFi.localIP().toString() + "   " + WiFi.SSID();

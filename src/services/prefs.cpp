@@ -9,6 +9,12 @@ namespace {
     constexpr const char* kGvol  = "grp_vol";
     constexpr const char* kLyrics = "lyrics_on";
     constexpr const char* kOta   = "ota_pass";
+    constexpr const char* kOuOn  = "ou_on";
+    constexpr const char* kOuChan = "ou_chan";
+    constexpr const char* kInstSrc = "inst_src";
+    constexpr const char* kInstVer = "inst_ver";
+    constexpr const char* kRbVer = "rb_ver";
+    constexpr const char* kRbCnt = "rb_cnt";
 }
 
 bool prefs::is_provisioned() {
@@ -90,6 +96,94 @@ String prefs::ota_pass() {
     String v = p.getString(kOta, "");
     p.end();
     return v;
+}
+
+bool prefs::online_update_enabled() {
+    Preferences p;
+    p.begin(kNs, true);
+    bool v = p.getBool(kOuOn, false);   // default off
+    p.end();
+    return v;
+}
+
+void prefs::set_online_update_enabled(bool on) {
+    Preferences p;
+    p.begin(kNs, false);
+    p.putBool(kOuOn, on);
+    p.end();
+    Serial.printf("[Prefs] online_update_enabled set to %s\n", on ? "on" : "off");
+}
+
+uint8_t prefs::update_channel() {
+    Preferences p;
+    p.begin(kNs, true);
+    uint8_t v = p.getUChar(kOuChan, 0);   // default production
+    p.end();
+    return v == 1 ? 1 : 0;
+}
+
+void prefs::set_update_channel(uint8_t channel) {
+    Preferences p;
+    p.begin(kNs, false);
+    p.putUChar(kOuChan, channel == 1 ? 1 : 0);
+    p.end();
+    Serial.printf("[Prefs] update_channel set to %s\n", channel == 1 ? "prerelease" : "production");
+}
+
+uint8_t prefs::install_source() {
+    Preferences p;
+    p.begin(kNs, true);
+    uint8_t v = p.getUChar(kInstSrc, 0);
+    p.end();
+    return v <= 3 ? v : 0;
+}
+
+String prefs::install_source_version() {
+    Preferences p;
+    p.begin(kNs, true);
+    String v = p.getString(kInstVer, "");
+    p.end();
+    return v;
+}
+
+void prefs::set_install_source(uint8_t source, const String& version) {
+    Preferences p;
+    p.begin(kNs, false);
+    p.putUChar(kInstSrc, source <= 3 ? source : 0);
+    p.putString(kInstVer, version);
+    p.end();
+}
+
+String prefs::rollback_version() {
+    Preferences p;
+    p.begin(kNs, true);
+    String v = p.getString(kRbVer, "");
+    p.end();
+    return v;
+}
+
+uint8_t prefs::rollback_count() {
+    Preferences p;
+    p.begin(kNs, true);
+    uint8_t v = p.getUChar(kRbCnt, 0);
+    p.end();
+    return v;
+}
+
+void prefs::set_rollback_memory(const String& version, uint8_t count) {
+    Preferences p;
+    p.begin(kNs, false);
+    p.putString(kRbVer, version);
+    p.putUChar(kRbCnt, count);
+    p.end();
+}
+
+void prefs::clear_rollback_memory() {
+    Preferences p;
+    p.begin(kNs, false);
+    p.remove(kRbVer);
+    p.remove(kRbCnt);
+    p.end();
 }
 
 void prefs::store_provisioning(const String& ssid, const String& pass,

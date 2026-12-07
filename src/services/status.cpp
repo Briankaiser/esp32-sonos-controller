@@ -5,6 +5,7 @@
 #include "tls_gate.h"
 #include "tls_mem.h"
 #include "wifi_roam.h"
+#include "release/state.h"
 #include "../app/sonos/state.h"
 #include "../app/sonos/eventing.h"
 
@@ -36,7 +37,7 @@ static void handle_get_status() {
     const char* source    = sonos::eventing::healthy() ? "gena" : "polling";
 
     String json;
-    json.reserve(3584);  // whole response is ~2.5 KB; one allocation, no regrowth
+    json.reserve(4096);  // whole response is ~2.9 KB; one allocation, no regrowth
     json = "{\n";
     json += "  \"device\": \"opensonos-controller\",\n";
     json += "  \"firmware_version\": " + json_str(fw::version()) + ",\n";
@@ -73,6 +74,11 @@ static void handle_get_status() {
     tls_gate::headroom_stats(hr_waited, hr_gave_up);
     json += "  \"tls_headroom_waited\": " + String(hr_waited) + ",\n";
     json += "  \"tls_headroom_gave_up\": " + String(hr_gave_up) + ",\n";
+    {
+        char ou[420];
+        release::write_status_json(release::state::snapshot(), millis(), ou, sizeof(ou));
+        json += ou;
+    }
     json += diag::json_fragment() + "\n";
     json += "}";
 

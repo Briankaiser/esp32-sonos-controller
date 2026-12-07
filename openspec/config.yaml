@@ -12,6 +12,10 @@ context: |
   - NO Sonos cloud/OAuth API.
   - NO recently-played history — it is not exposed over UPnP; Favorites only.
   - NO TV / line-in source switching.
+  - Online firmware updates are ALLOWED but opt-in (per-device toggle, default
+    off), signed-only (ECDSA P-256 manifests, offline keys, trusted key set
+    embedded in the firmware) and from this repository's GitHub Releases only,
+    fetched over HTTPS without the GitHub API. LAN update stays the primary path.
   - Lyrics come ONLY from a keyless public lyrics source over the LAN's
     internet uplink (e.g. LRCLIB) — never the Sonos cloud/OAuth API, never
     Home Assistant. Lyrics are best-effort: any failure degrades silently.

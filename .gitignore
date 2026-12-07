@@ -25,3 +25,14 @@ credentials.h
 *.env
 __pycache__/
 *.pyc
+
+# Release signing private keys live outside the repo (~/.opensonos/keys).
+# This is a guard in case one is ever copied in by mistake.
+*.private.pem
+
+# Local release directories produced by scripts/release.py
+dist/
+
+# Generated at build time by scripts/embed_keys.py
+src/services/release/trusted_keys_generated.h
+src/services/release/device/bench_ca_generated.h

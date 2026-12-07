@@ -20,6 +20,10 @@
 #include "services/diag.h"
 #include "services/tls_mem.h"
 #include "services/wifi_roam.h"
+#include "services/release/state.h"
+#include "services/release/device/update_task.h"
+#include "services/release/device/health.h"
+#include "services/input_activity.h"
 #include "app/sonos/state.h"
 #include "app/sonos/discovery.h"
 #include "app/sonos/soap.h"
@@ -332,6 +336,7 @@ static void ui_task(void* /*arg*/) {
 
     // Event loop
     for (;;) {
+        release::health::heartbeat();
         // Show a static overlay the moment a firmware write begins and quiesce all
         // further rendering — flash writes are CPU-intensive and stall mid-flush,
         // so zero dirty regions == zero flicker during the update.
@@ -354,6 +359,13 @@ static void ui_task(void* /*arg*/) {
             vTaskDelay(pdMS_TO_TICKS(16));
             continue;
         }
+        if (s_ota_overlay) {
+            // A failed or aborted update: remove the notice and repaint the screen
+            // underneath. (A successful update reboots and never gets here.)
+            lv_obj_delete(s_ota_overlay);
+            s_ota_overlay = nullptr;
+            lv_obj_invalidate(lv_screen_active());
+        }
 
         // If idle and a touch is active, wake the display and suppress this touch
         // (handled in the BSP touch callback via now_playing_consume_wake_touch()).
@@ -364,12 +376,18 @@ static void ui_task(void* /*arg*/) {
             }
         }
 
+        {
+            lv_indev_t* touch_indev = lv_indev_get_next(nullptr);
+            if (touch_indev && lv_indev_get_state(touch_indev) == LV_INDEV_STATE_PRESSED) input_activity::note();
+        }
+
         uint32_t next_ms = lv_timer_handler();
         screenshot::poll(); // services pending screenshot requests from web_task
 
         // Drain input events.
         bsp::InputEvent evt;
         while (bsp::pop_event(evt)) {
+            input_activity::note();
             switch (evt.intent) {
                 case bsp::Intent::VolumeDelta: {
                     if (nav::has_modal()) {
@@ -541,7 +559,21 @@ void setup() {
     favorites::init();
     art::start_task();
     lyrics::service::start_task();
+    release::start_update_task();    // idle unless Online Updates is on
     lyrics::service::set_enabled(prefs::lyrics_enabled());  // restore the saved on/off setting
+    // Assess the boot first (pending confirmation / rolled back) from the stored
+    // install record, then adopt "?" for an unsigned LAN install that is now running.
+    const String stored_ver_before = prefs::install_source_version();
+    release::state::init(prefs::online_update_enabled(),
+                         prefs::update_channel() == 1 ? release::Channel::kPrerelease
+                                                      : release::Channel::kProduction,
+                         static_cast<release::InstallSource>(prefs::install_source()),
+                         stored_ver_before == "?" ? fw::version() : stored_ver_before.c_str(),
+                         fw::version());
+    release::health::assess_at_boot();
+    if (prefs::install_source_version() == "?") {
+        prefs::set_install_source(prefs::install_source(), String(fw::version()));
+    }
 
     // Spawn tasks. cmd_task first (priority 4) so its notify handle is registered
     // before the UI task can enqueue any command.

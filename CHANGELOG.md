@@ -11,6 +11,23 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 
 ## [Unreleased]
 
+### Added
+
+- Settings has an **Online Updates** switch (off by default) and an **Update Channel**
+  choice (production or prerelease): when on, the controller checks once a day for a
+  signed firmware release for its board and installs it when idle, never downgrading,
+  and rolls back to the previous firmware if the new one does not come up healthy.
+  Settings also shows the running firmware version, and `/status` reports the
+  online-update state and how the current firmware was installed
+  ([change](openspec/changes/release-update/)).
+
+### Changed
+
+- LAN firmware updates now require a signed release (`fleet_update.py --release-dir`,
+  `--release` or `--channel`); installing a bare image needs the explicit
+  `--unsigned` override
+  ([change](openspec/changes/release-update/)).
+
 ### Fixed
 
 - After days of continuous running, album art could stop updating and the display

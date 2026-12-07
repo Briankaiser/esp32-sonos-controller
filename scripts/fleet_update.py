@@ -12,7 +12,17 @@ rolling a bad build across the whole fleet.
 Discovery marker: a host is treated as a controller only if GET /status returns
 JSON whose "device" field equals "opensonos-controller".
 
-Usage:
+Releases (signed, preferred):
+  python3 scripts/fleet_update.py --release-dir dist/releases/1.3.0   # local, no internet
+  python3 scripts/fleet_update.py --release 1.3.0                     # downloaded from GitHub
+  python3 scripts/fleet_update.py --channel production                # what the channel names now
+  Each manifest's signature and each image's size/SHA-256 are verified here before
+  anything is sent; each controller gets its own board's image and manifest.
+
+Bare images (development builds, downgrades, key-loss recovery) are refused unless
+--unsigned is given; the controller is then asked for its unsigned-upload mode.
+
+Usage (bare image):
   # target version is read from a marker embedded in the .bin (self-contained);
   # falls back to the fw_version.txt sidecar beside it, or pass --version.
   python3 tools/fleet_update.py firmware.bin
@@ -36,8 +46,17 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import re
+import shutil
+import tempfile
 import uuid as uuidlib
+from collections import namedtuple
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import release_keys as rk          # noqa: E402
+import release_manifest as rm      # noqa: E402
+
+DOWNLOAD_BASE = "https://github.com/Briankaiser/esp32-sonos-controller/releases/download"
 DEVICE_MARKER = "opensonos-controller"
 HTTP_PORT = 80
 SCAN_TIMEOUT_S = 1.0        # per-host probe during subnet scan
@@ -178,12 +197,18 @@ def print_list(controllers):
     print("  %-*s  %-*s  %-*s  %s" % (name_w, "-" * name_w, ip_w, "-" * ip_w,
                                       board_w, "-" * board_w, "--------"))
     for c in controllers:
-        print("  %-*s  %-*s  %-*s  %s" % (
+        print("  %-*s  %-*s  %-*s  %s%s" % (
             name_w, c.get("home_room_name") or "(unnamed)",
             ip_w, c["ip"],
             board_w, c.get("board") or "?",
-            c.get("firmware_version") or "?"))
+            c.get("firmware_version") or "?",
+            "  (legacy: image only)" if is_legacy(c) else ""))
     print()
+
+
+def is_legacy(ctrl):
+    """A controller whose /status has no online-update state predates signed uploads."""
+    return "online_update" not in ctrl
 
 
 # ── OTA upload ───────────────────────────────────────────────────────────────
@@ -191,7 +216,7 @@ def print_list(controllers):
 UPLOAD_TIMEOUT_S = 300  # a slow WiFi link can need minutes to push ~1.7 MB
 
 
-def post_update(ip, firmware, password, timeout=UPLOAD_TIMEOUT_S):
+def post_update(ip, firmware, password, timeout=UPLOAD_TIMEOUT_S, manifest=None, unsigned=False):
     """POST the firmware as multipart/form-data with the X-OTA-Password header.
 
     Returns (accepted, message). `accepted` True means the device took the whole
@@ -204,18 +229,29 @@ def post_update(ip, firmware, password, timeout=UPLOAD_TIMEOUT_S):
     401/400 is a hard rejection.
     """
     boundary = "----opensonos%s" % uuidlib.uuid4().hex
-    pre = (
-        "--%s\r\n"
-        'Content-Disposition: form-data; name="firmware"; filename="firmware.bin"\r\n'
-        "Content-Type: application/octet-stream\r\n\r\n" % boundary
-    ).encode()
-    post = ("\r\n--%s--\r\n" % boundary).encode()
-    body = pre + firmware + post
+
+    def part(name, filename, data):
+        return (("--%s\r\n"
+                 'Content-Disposition: form-data; name="%s"; filename="%s"\r\n'
+                 "Content-Type: application/octet-stream\r\n\r\n" % (boundary, name, filename)
+                 ).encode() + data + b"\r\n")
+
+    # Forms: signed = manifest part then image part; unsigned = image part with the
+    # X-OTA-Unsigned header; default (legacy controllers) = the earlier one-part form.
+    if manifest is not None:
+        body = part("manifest", "manifest.signed", manifest) + part("image", "firmware.bin", firmware)
+    elif unsigned:
+        body = part("image", "firmware.bin", firmware)
+    else:
+        body = part("firmware", "firmware.bin", firmware)
+    body += ("--%s--\r\n" % boundary).encode()
     headers = {
         "X-OTA-Password": password,
         "Content-Type": "multipart/form-data; boundary=%s" % boundary,
         "Content-Length": str(len(body)),
     }
+    if unsigned and manifest is None:
+        headers["X-OTA-Unsigned"] = "1"
 
     conn = http.client.HTTPConnection(ip, HTTP_PORT, timeout=timeout)
     try:
@@ -252,18 +288,22 @@ def wait_for_version(ip, target_version, timeout):
         info = probe_status(ip, timeout=SCAN_TIMEOUT_S)
         if info is not None:
             got = info.get("firmware_version") or ""
-            if got == target_version:
+            if got.lstrip("v") == target_version.lstrip("v"):
                 return True
         time.sleep(VERIFY_POLL_INTERVAL_S)
     return False
 
 
-def update_one(ctrl, firmware, target_version, password, verify_timeout):
+def update_one(ctrl, firmware, target_version, password, verify_timeout, manifest=None, unsigned=False):
     """Update a single controller and verify it returns on target_version."""
     ip = ctrl["ip"]
     room = ctrl.get("home_room_name") or "(unnamed)"
     print("→ Updating %s (%s): uploading %d bytes..." % (room, ip, len(firmware)))
-    accepted, msg = post_update(ip, firmware, password)
+    if is_legacy(ctrl):
+        accepted, msg = post_update(ip, firmware, password)          # image alone, earlier form
+    else:
+        accepted, msg = post_update(ip, firmware, password, manifest=manifest,
+                                    unsigned=unsigned and manifest is None)
     print("    upload: %s" % msg)
     if not accepted:
         return False, "device rejected the upload"
@@ -355,14 +395,112 @@ def default_target_board(firmware_path):
 
 # ── Main ─────────────────────────────────────────────────────────────────────
 
+# ── Releases ─────────────────────────────────────────────────────────────────
+
+Artifact = namedtuple("Artifact", "image manifest version board")
+
+
+class ReleaseProblem(Exception):
+    pass
+
+
+def http_get(url, timeout=60):
+    """GET an https URL (releases only). Tests replace this."""
+    if not url.startswith("https://"):
+        raise ReleaseProblem("refusing non-https URL: %s" % url)
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            return resp.read()
+    except (urllib.error.URLError, socket.timeout, OSError) as e:
+        raise ReleaseProblem("download failed: %s (%s)" % (url, e))
+
+
+def load_release(directory, trusted_dir):
+    """Verifies a release directory and returns {board: Artifact}. Checks every
+    manifest's signature and every image's size and SHA-256 BEFORE returning, so
+    a caller sends nothing unless the whole release is sound."""
+    try:
+        names = sorted(n for n in os.listdir(directory)
+                       if n.startswith("manifest-") and n.endswith(".signed"))
+    except OSError as e:
+        raise ReleaseProblem("cannot read release directory: %s" % e)
+    if not names:
+        raise ReleaseProblem("no manifest-<board>.signed files in %s" % directory)
+    out, versions = {}, set()
+    for name in names:
+        board = name[len("manifest-"):-len(".signed")]
+        try:
+            with open(os.path.join(directory, name), "rb") as f:
+                doc = f.read()
+            manifest = rm.verify_document(doc, trusted_dir)
+            img_path = os.path.join(directory, "opensonos-%s-%s.bin" % (board, manifest["version"]))
+            with open(img_path, "rb") as f:
+                image = f.read()
+            rm.verify_image(manifest, image)
+        except rm.ManifestError as e:
+            raise ReleaseProblem("%s: %s" % (board, e))
+        except OSError as e:
+            raise ReleaseProblem("%s: %s" % (board, e))
+        if manifest["board"] != board:
+            raise ReleaseProblem("%s: manifest is for board %s" % (board, manifest["board"]))
+        versions.add(manifest["version"])
+        out[board] = Artifact(image, doc, manifest["version"], board)
+    if len(versions) != 1:
+        raise ReleaseProblem("release directory mixes versions: %s" % ", ".join(sorted(versions)))
+    return out
+
+
+def fetch_release(version=None, channel=None, boards=(), trusted_dir=None):
+    """Downloads a published release (by version, or whatever a channel names) for
+    the given boards into a temp directory and verifies it like a local one."""
+    tmp = tempfile.mkdtemp(prefix="opensonos-release-")
+    try:
+        for board in sorted(set(boards)):
+            tag = "v" + version.lstrip("v") if version else "channel-" + channel
+            try:
+                doc = http_get("%s/%s/manifest-%s.signed" % (DOWNLOAD_BASE, tag, board))
+            except ReleaseProblem:
+                print("  note: no %s manifest for board %s" % (tag, board))
+                continue
+            try:
+                m = rm.verify_document(doc, trusted_dir)         # signature first
+            except rm.ManifestError as e:
+                raise ReleaseProblem("%s: %s" % (board, e))
+            if version and m["version"] != version.lstrip("v"):
+                raise ReleaseProblem("%s: manifest names %s, asked for %s" % (board, m["version"], version))
+            with open(os.path.join(tmp, "manifest-%s.signed" % board), "wb") as f:
+                f.write(doc)
+            with open(os.path.join(tmp, "opensonos-%s-%s.bin" % (board, m["version"])), "wb") as f:
+                f.write(http_get(m["url"], timeout=300))
+        return load_release(tmp, trusted_dir)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def same_version(a, b):
+    return (a or "").lstrip("v") == (b or "").lstrip("v")
+
+
 def parse_args(argv):
     p = argparse.ArgumentParser(description="Update OpenSonos controllers over the LAN.")
-    p.add_argument("firmware", help="path to the firmware .bin to roll out")
+    p.add_argument("firmware", nargs="?",
+                   help="path to a bare firmware .bin (unsigned; requires --unsigned)")
+    src = p.add_argument_group("release sources (signed)")
+    src.add_argument("--release-dir", help="a local release directory made by scripts/release.py "
+                                           "(no internet needed)")
+    src.add_argument("--release", dest="release_version", help="a published release version to download")
+    src.add_argument("--channel", choices=["production", "prerelease"],
+                     help="deploy the release this channel currently names (downloaded)")
+    src.add_argument("--trusted-dir", default=rk.DEFAULT_TRUSTED_DIR,
+                     help="directory of trusted public keys (default: release-keys/trusted)")
+    p.add_argument("--unsigned", action="store_true",
+                   help="deploy a bare image with no signed manifest: signature, version and "
+                        "downgrade checks are bypassed (dev builds, downgrades, key-loss recovery)")
     p.add_argument("--subnet", help="subnet/CIDR to scan (default: auto-detect from the "
                                     "interface netmask)")
     p.add_argument("--version", help="target firmware version to verify after reboot "
-                                     "(default: read from the marker embedded in the .bin, "
-                                     "else the fw_version.txt sidecar beside it)")
+                                     "(bare image; default: read from the marker embedded in the "
+                                     ".bin, else the fw_version.txt sidecar beside it)")
     p.add_argument("--timeout", type=int, default=DEFAULT_VERIFY_TIMEOUT_S,
                    help="seconds to wait for a device to return on the new version "
                         "(default: %d)" % DEFAULT_VERIFY_TIMEOUT_S)
@@ -374,41 +512,70 @@ def parse_args(argv):
                         "passes catch controllers that are briefly unresponsive")
     p.add_argument("--yes", action="store_true", help="skip the confirmation prompt")
     p.add_argument("--force", action="store_true",
-                   help="disable board matching and update every discovered controller "
-                        "regardless of board (default: flash only controllers whose board "
-                        "matches the firmware image's target board)")
+                   help="bare image only: disable board matching and update every discovered "
+                        "controller regardless of board")
     return p.parse_args(argv)
+
+
+def name_of(c):
+    return c.get("home_room_name") or "(unnamed)"
 
 
 def main(argv=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
 
-    if not os.path.isfile(args.firmware):
-        print("error: firmware file not found: %s" % args.firmware, file=sys.stderr)
+    sources = [bool(args.firmware), bool(args.release_dir), bool(args.release_version), bool(args.channel)]
+    if sum(sources) != 1:
+        print("error: give exactly one of: a firmware .bin (with --unsigned), --release-dir, "
+              "--release or --channel.", file=sys.stderr)
         return 2
-    with open(args.firmware, "rb") as f:
-        firmware = f.read()
-
-    target_version = args.version or default_target_version(args.firmware)
-    if not target_version:
-        print("error: could not determine target version. Pass --version, or run from a\n"
-              "       build tree where fw_version.txt sits next to the .bin.", file=sys.stderr)
+    release_mode = not args.firmware
+    if args.firmware and not args.unsigned:
+        print("error: %s is a bare image with no signed manifest. Deploy a release with\n"
+              "       --release-dir/--release/--channel, or pass --unsigned to bypass the\n"
+              "       signature, version and downgrade checks." % args.firmware, file=sys.stderr)
         return 2
-    print("Target firmware version: %s (%d bytes)" % (target_version, len(firmware)))
+    if args.unsigned and release_mode:
+        print("error: --unsigned applies to a bare firmware image, not a release.", file=sys.stderr)
+        return 2
 
-    # Determine the image's target board. board_matching is disabled when the
-    # operator forces it, or when the image carries no board identity (a legacy
-    # build) — in which case we warn and fall back to version-only selection, so
-    # the tool is never less safe than a board-unaware version.
-    target_board = default_target_board(args.firmware)
-    board_matching = bool(target_board) and not args.force
-    if args.force:
-        print("Board matching: DISABLED (--force) — every discovered controller is eligible.")
-    elif target_board:
-        print("Target board: %s (only matching controllers will be flashed)" % target_board)
-    else:
-        print("WARNING: firmware image carries no board identifier; board matching is\n"
-              "         unavailable for this image. Falling back to version-only selection.")
+    artifacts = {}          # board -> Artifact (release mode)
+    bare = None             # Artifact for a bare image
+    target_board = None
+    board_matching = False
+
+    if release_mode and args.release_dir:
+        try:
+            artifacts = load_release(args.release_dir, args.trusted_dir)
+        except ReleaseProblem as e:
+            print("error: release failed verification; nothing was sent: %s" % e, file=sys.stderr)
+            return 2
+    elif not release_mode:
+        if not os.path.isfile(args.firmware):
+            print("error: firmware file not found: %s" % args.firmware, file=sys.stderr)
+            return 2
+        with open(args.firmware, "rb") as f:
+            firmware = f.read()
+        target_version = args.version or default_target_version(args.firmware)
+        if not target_version:
+            print("error: could not determine target version. Pass --version, or run from a\n"
+                  "       build tree where fw_version.txt sits next to the .bin.", file=sys.stderr)
+            return 2
+        # board_matching is disabled when forced, or when the image carries no board
+        # identity (legacy build): warn and fall back to version-only selection.
+        target_board = default_target_board(args.firmware)
+        board_matching = bool(target_board) and not args.force
+        bare = Artifact(firmware, None, target_version, target_board)
+        print("Target firmware version: %s (%d bytes)" % (target_version, len(firmware)))
+        print("UNSIGNED image: signature, version and downgrade checks are bypassed on the "
+              "controller (--unsigned).")
+        if args.force:
+            print("Board matching: DISABLED (--force) — every discovered controller is eligible.")
+        elif target_board:
+            print("Target board: %s (only matching controllers will be flashed)" % target_board)
+        else:
+            print("WARNING: firmware image carries no board identifier; board matching is\n"
+                  "         unavailable for this image. Falling back to version-only selection.")
 
     # Determine subnets to scan.
     if args.subnet:
@@ -427,71 +594,89 @@ def main(argv=None):
     controllers.sort(key=sort_key)
     print_list(controllers)
 
-    # Board filter (before the version split): exclude controllers the image was
-    # not built for. A mismatched board is a bricking risk; an unknown board
-    # (legacy firmware) can't be confirmed compatible, so it is also excluded.
-    # Excluded controllers are always reported with a reason — never dropped
-    # silently. --force / legacy-image fallback disable this via board_matching.
-    if board_matching:
-        eligible = [c for c in controllers if (c.get("board") or "") == target_board]
-        skipped_board = [c for c in controllers
-                         if c.get("board") and c.get("board") != target_board]
-        skipped_unknown = [c for c in controllers if not c.get("board")]
-        for c in skipped_board:
-            print("  skipped (board %s != %s): %s (%s)"
-                  % (c.get("board"), target_board,
-                     c.get("home_room_name") or "(unnamed)", c["ip"]))
-        for c in skipped_unknown:
-            print("  skipped (board unknown; needs board-aware firmware): %s (%s)"
-                  % (c.get("home_room_name") or "(unnamed)", c["ip"]))
+    if release_mode and not args.release_dir:
+        boards = [c.get("board") for c in controllers if c.get("board")]
+        try:
+            artifacts = fetch_release(args.release_version, args.channel, boards, args.trusted_dir)
+        except ReleaseProblem as e:
+            print("error: release failed verification; nothing was sent: %s" % e, file=sys.stderr)
+            return 2
+    if release_mode:
+        versions = {a.version for a in artifacts.values()}
+        print("Release %s for board(s): %s (signatures and digests verified)"
+              % (", ".join(sorted(versions)), ", ".join(sorted(artifacts)) or "none"))
+
+    # Eligibility. Excluded controllers are always reported with a reason.
+    if release_mode:
+        eligible = []
+        for c in controllers:
+            b = c.get("board")
+            if not b:
+                print("  skipped (board unknown; needs board-aware firmware): %s (%s)"
+                      % (name_of(c), c["ip"]))
+            elif b not in artifacts:
+                print("  skipped (release has no image for board %s): %s (%s)" % (b, name_of(c), c["ip"]))
+            else:
+                eligible.append(c)
         if not eligible:
-            print("\nNo discovered controllers match target board %s. Nothing to do."
-                  % target_board)
+            print("\nNo discovered controllers match this release. Nothing to do.")
             return 0
+        art_for = lambda c: artifacts[c["board"]]
+    elif board_matching:
+        eligible = [c for c in controllers if (c.get("board") or "") == target_board]
+        for c in controllers:
+            if c.get("board") and c.get("board") != target_board:
+                print("  skipped (board %s != %s): %s (%s)" % (c.get("board"), target_board, name_of(c), c["ip"]))
+        for c in controllers:
+            if not c.get("board"):
+                print("  skipped (board unknown; needs board-aware firmware): %s (%s)" % (name_of(c), c["ip"]))
+        if not eligible:
+            print("\nNo discovered controllers match target board %s. Nothing to do." % target_board)
+            return 0
+        art_for = lambda c: bare
     else:
         eligible = controllers
+        art_for = lambda c: bare
 
-    # Split already-updated from those needing a flash.
-    pending = [c for c in eligible if (c.get("firmware_version") or "") != target_version]
-    already = [c for c in eligible if (c.get("firmware_version") or "") == target_version]
-    for c in already:
-        print("  already up to date: %s (%s)" % (c.get("home_room_name") or "(unnamed)", c["ip"]))
+    pending = [c for c in eligible if not same_version(c.get("firmware_version"), art_for(c).version)]
+    for c in eligible:
+        if c not in pending:
+            print("  already up to date: %s (%s)" % (name_of(c), c["ip"]))
     if not pending:
-        print("\nAll discovered controllers are already on %s. Nothing to do." % target_version)
+        print("\nAll discovered controllers are already up to date. Nothing to do.")
         return 0
+    legacy = [c for c in pending if is_legacy(c)]
+    for c in legacy:
+        print("  legacy controller (image only, earlier upload form): %s (%s)" % (name_of(c), c["ip"]))
 
     if args.dry_run:
-        print("\nWould update %d controller(s) to %s:" % (len(pending), target_version))
+        print("\nWould update %d controller(s):" % len(pending))
         for c in pending:
-            print("  %s (%s): %s -> %s"
-                  % (c.get("home_room_name") or "(unnamed)", c["ip"],
-                     c.get("firmware_version") or "?", target_version))
+            print("  %s (%s): %s -> %s" % (name_of(c), c["ip"], c.get("firmware_version") or "?",
+                                            art_for(c).version))
         print("Dry run — no firmware sent.")
         return 1  # pending updates exist; lets scripts detect "would do work"
 
-    # Confirmation gate.
     if not args.yes:
         try:
-            answer = input("\nUpdate the %d controller(s) above to %s? [y/N] "
-                           % (len(pending), target_version)).strip().lower()
+            answer = input("\nUpdate the %d controller(s) above? [y/N] " % len(pending)).strip().lower()
         except EOFError:
             answer = ""
         if answer not in ("y", "yes"):
             print("Aborted; no firmware sent.")
             return 1
 
-    # OTA password: env var, else hidden prompt.
     password = os.environ.get("OPENSONOS_OTA_PASSWORD")
     if password is None:
         password = getpass.getpass("OTA password: ")
 
-    # Sequential update with per-device verification and abort-on-failure.
     updated = 0
     for i, ctrl in enumerate(pending):
-        ok, why = update_one(ctrl, firmware, target_version, password, args.timeout)
+        art = art_for(ctrl)
+        ok, why = update_one(ctrl, art.image, art.version, password, args.timeout,
+                             manifest=art.manifest, unsigned=args.unsigned)
         if not ok:
-            room = ctrl.get("home_room_name") or "(unnamed)"
-            print("\n✗ ABORTING: %s (%s) %s." % (room, ctrl["ip"], why), file=sys.stderr)
+            print("\n✗ ABORTING: %s (%s) %s." % (name_of(ctrl), ctrl["ip"], why), file=sys.stderr)
             print("  %d of %d controller(s) updated successfully before the failure."
                   % (updated, len(pending)), file=sys.stderr)
             print("  Remaining controllers were NOT touched.", file=sys.stderr)
@@ -501,7 +686,7 @@ def main(argv=None):
             print("    settling %ds before the next controller..." % SETTLE_FLOOR_S)
             time.sleep(SETTLE_FLOOR_S)
 
-    print("\n✓ Done. %d controller(s) updated to %s." % (updated, target_version))
+    print("\n✓ Done. %d controller(s) updated." % updated)
     return 0
 
 

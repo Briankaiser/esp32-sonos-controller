@@ -59,10 +59,10 @@
 
 ## 8. Fleet tool
 
-- [ ] 8.1 `fleet_update.py` release sources: `--release-dir`, `--release <version>`, `--channel <name>`; host-side signature and digest verification before anything is sent
-- [ ] 8.2 Per-board manifest + image upload; `--unsigned` override with a notice in the listing
-- [ ] 8.3 Legacy-controller fallback (no `online_update` in `/status`): image alone, marked legacy in the listing
-- [ ] 8.4 Extend `scripts/test_fleet_update.py` for the above, including no internet requests when deploying from a local directory
+- [x] 8.1 `fleet_update.py` release sources: `--release-dir`, `--release <version>`, `--channel <name>`; host-side signature and digest verification before anything is sent
+- [x] 8.2 Per-board manifest + image upload; `--unsigned` override with a notice in the listing
+- [x] 8.3 Legacy-controller fallback (no `online_update` in `/status`): image alone, marked legacy in the listing
+- [x] 8.4 Extend `scripts/test_fleet_update.py` for the above, including no internet requests when deploying from a local directory
 
 ## 9. Test infrastructure and project docs
 

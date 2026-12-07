@@ -236,7 +236,11 @@ def resolve_passphrase(private_path, passphrase_env):
         if b"ENCRYPTED" not in f.read(200):
             return None
     import getpass
-    os.environ[PROMPTED_ENV] = getpass.getpass("Passphrase for %s: " % os.path.basename(private_path))
+    try:
+        os.environ[PROMPTED_ENV] = getpass.getpass("Passphrase for %s: " % os.path.basename(private_path))
+    except (EOFError, KeyboardInterrupt):
+        raise ReleaseError("no terminal to read the passphrase from; run this in a real "
+                           "terminal tab, or use --passphrase-env VAR")
     return PROMPTED_ENV
 
 

@@ -49,13 +49,13 @@
 
 ## 7. Release tooling
 
-- [ ] 7.1 `scripts/release.py prerelease|production`: validate tag form, strictly increasing version (local tags, plus published versions when reachable), clean tree on `main`, changelog entry (production); tag; build all envs locally
-- [ ] 7.2 Pre-sign checks on each `.bin`: embedded version equals the tag, embedded board equals the env, test-hook marker absent
-- [ ] 7.3 Sign locally, self-verify against the embedded public keys, write `dist/releases/<version>/`; `--no-publish` stops here with no network use; `--dry-run` leaves no tag or directory behind
-- [ ] 7.4 `release.py publish <version>` (also the second half of `prerelease|production`): push tag, upload the directory's files unchanged, re-download and compare digests, publish, move channel pointers last (production moves both; prerelease moves one)
-- [ ] 7.5 `.github/workflows/release.yml`: on `v*` tag, `fetch-depth: 0`, build every env, publish image digests only; `release.py` compares and warns on mismatch
+- [x] 7.1 `scripts/release.py prerelease|production`: validate tag form, strictly increasing version (local tags, plus published versions when reachable), clean tree on `main`, changelog entry (production); tag; build all envs locally
+- [x] 7.2 Pre-sign checks on each `.bin`: embedded version equals the tag, embedded board equals the env, test-hook marker absent
+- [x] 7.3 Sign locally, self-verify against the embedded public keys, write `dist/releases/<version>/`; `--no-publish` stops here with no network use; `--dry-run` leaves no tag or directory behind
+- [x] 7.4 `release.py publish <version>` (also the second half of `prerelease|production`): push tag, upload the directory's files unchanged, re-download and compare digests, publish, move channel pointers last (production moves both; prerelease moves one)
+- [x] 7.5 `.github/workflows/release.yml`: on `v*` tag, `fetch-depth: 0`, build every env, publish image digests only; `release.py` compares and warns on mismatch
 - [ ] 7.6 Create the `channel-production` and `channel-prerelease` pointer releases and the repository's first version tag
-- [ ] 7.7 Script tests against a fake `gh`: refusals, dry run leaves nothing behind, publish uploads unchanged bytes, pointer ordering
+- [x] 7.7 Script tests against a fake `gh`: refusals, dry run leaves nothing behind, publish uploads unchanged bytes, pointer ordering
 
 ## 8. Fleet tool
 

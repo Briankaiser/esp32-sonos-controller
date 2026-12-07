@@ -1,0 +1,64 @@
+name: Release build cross-check
+
+# CI never signs or publishes release assets. It rebuilds every board from the
+# tag and records each image's SHA-256 so `scripts/release.py` can compare them
+# with the maintainer's local build (a mismatch is only a warning).
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  digests:
+    name: Build ${{ matrix.env }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [crowpanel_21_round, ref_rect_stub]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0     # the embedded version comes from `git describe`
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - run: pip install platformio
+
+      - name: Build ${{ matrix.env }}
+        env:
+          OPENSONOS_RELEASE_BUILD: "1"
+        run: pio run -e ${{ matrix.env }}
+
+      - name: Record digest
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          IMG="opensonos-${{ matrix.env }}-${VERSION}.bin"
+          mkdir digests
+          cp .pio/build/${{ matrix.env }}/firmware.bin "digests/${IMG}"
+          (cd digests && sha256sum "${IMG}" > "${{ matrix.env }}.sum" && rm "${IMG}")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.env }}
+          path: digests/*.sum
+
+  collect:
+    name: Collect digests
+    needs: digests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digests-*
+          merge-multiple: true
+          path: sums
+      - run: cat sums/*.sum | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests
+          path: SHA256SUMS

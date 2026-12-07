@@ -1,7 +1,7 @@
 ## 1. Signing and manifest foundations
 
 - [x] 1.1 Key tool `scripts/release_keys.py` (generate, trust, retire, list, check) with tests, the `release-keys/trusted/` public-key set, and `docs/release-keys.md` covering custody, backup storage, and routine and emergency rotation
-- [ ] 1.2 Maintainer generates the primary and backup keypairs with the tool, moves the backup offline, and commits the two public keys
+- [x] 1.2 Maintainer generates the primary and backup keypairs with the tool, moves the backup offline, and commits the two public keys
 - [x] 1.3 Embed the trusted set in the firmware: a build step (`scripts/embed_keys.py`) turns `release-keys/trusted/*.pem` into the compiled-in key list with key identifiers; release builds (`OPENSONOS_RELEASE_BUILD=1`) fail with fewer than two keys, ordinary builds warn
 - [x] 1.4 Define the signed-manifest document (header line + JSON payload, 4096-byte limit); implement the host-side sign/verify helper (`scripts/release_manifest.py`) and the device parser/verifier (`src/services/release/manifest.*`, `device/verify_mbedtls.*`)
 - [x] 1.5 Host unit tests: any-byte tamper, unknown key id, backup-key signature, unknown schema, missing field, oversize

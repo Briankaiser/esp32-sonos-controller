@@ -22,6 +22,7 @@
 #include "services/wifi_roam.h"
 #include "services/release/state.h"
 #include "services/release/device/update_task.h"
+#include "services/release/device/health.h"
 #include "services/input_activity.h"
 #include "app/sonos/state.h"
 #include "app/sonos/discovery.h"
@@ -335,6 +336,7 @@ static void ui_task(void* /*arg*/) {
 
     // Event loop
     for (;;) {
+        release::health::heartbeat();
         // Show a static overlay the moment a firmware write begins and quiesce all
         // further rendering — flash writes are CPU-intensive and stall mid-flush,
         // so zero dirty regions == zero flicker during the update.
@@ -559,18 +561,19 @@ void setup() {
     lyrics::service::start_task();
     release::start_update_task();    // idle unless Online Updates is on
     lyrics::service::set_enabled(prefs::lyrics_enabled());  // restore the saved on/off setting
-    {
-        // An unsigned LAN install can't name its version at upload time; adopt the
-        // running version on the image's first boot so the record stays valid.
-        if (prefs::install_source_version() == "?") {
-            prefs::set_install_source(prefs::install_source(), String(fw::version()));
-        }
-    }
+    // Assess the boot first (pending confirmation / rolled back) from the stored
+    // install record, then adopt "?" for an unsigned LAN install that is now running.
+    const String stored_ver_before = prefs::install_source_version();
     release::state::init(prefs::online_update_enabled(),
                          prefs::update_channel() == 1 ? release::Channel::kPrerelease
                                                       : release::Channel::kProduction,
                          static_cast<release::InstallSource>(prefs::install_source()),
-                         prefs::install_source_version().c_str(), fw::version());
+                         stored_ver_before == "?" ? fw::version() : stored_ver_before.c_str(),
+                         fw::version());
+    release::health::assess_at_boot();
+    if (prefs::install_source_version() == "?") {
+        prefs::set_install_source(prefs::install_source(), String(fw::version()));
+    }
 
     // Spawn tasks. cmd_task first (priority 4) so its notify handle is registered
     // before the UI task can enqueue any command.

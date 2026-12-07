@@ -72,6 +72,7 @@ void register_handler(WebServer& server) {
         // the running version on the first boot of that image (see main.cpp).
         const bool signed_mode = s_up->signed_mode();
         prefs::set_install_source(signed_mode ? 2 : 3, signed_mode ? String(s_up->manifest().version) : String("?"));
+        prefs::clear_rollback_memory();   // an operator install ends any rolled-back block
         end_request();
         s_srv->send(200, "text/plain", "OK");
         delay(100);

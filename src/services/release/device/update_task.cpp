@@ -7,6 +7,7 @@
 #include "../schedule.h"
 #include "../state.h"
 #include "../updater.h"
+#include "health.h"
 #include "https_net.h"
 #include "time_sync.h"
 #include "update_sink.h"
@@ -58,6 +59,7 @@ void task_main(void*) {
 
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(kTickMs));
+        health::tick();   // confirms a pending image whether or not Online Updates is on
 
         const Snapshot snap = state::snapshot();
         schedule.set_enabled(snap.enabled, millis());
@@ -73,7 +75,7 @@ void task_main(void*) {
 #endif
 
         UpdaterEnv env{&net, &sink, verify_with_trusted_keys, nullptr, fw::version(), fw::board(),
-                       snap.channel, RollbackMemory(), env_clock_set, env_idle, env_enabled,
+                       snap.channel, health::load_rollback_memory(), env_clock_set, env_idle, env_enabled,
                        default_manifest_url, url_allowed};
         const UpdateOutcome out = run_update_check(env);
 

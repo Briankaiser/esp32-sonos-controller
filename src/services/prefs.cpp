@@ -13,6 +13,8 @@ namespace {
     constexpr const char* kOuChan = "ou_chan";
     constexpr const char* kInstSrc = "inst_src";
     constexpr const char* kInstVer = "inst_ver";
+    constexpr const char* kRbVer = "rb_ver";
+    constexpr const char* kRbCnt = "rb_cnt";
 }
 
 bool prefs::is_provisioned() {
@@ -149,6 +151,38 @@ void prefs::set_install_source(uint8_t source, const String& version) {
     p.begin(kNs, false);
     p.putUChar(kInstSrc, source <= 3 ? source : 0);
     p.putString(kInstVer, version);
+    p.end();
+}
+
+String prefs::rollback_version() {
+    Preferences p;
+    p.begin(kNs, true);
+    String v = p.getString(kRbVer, "");
+    p.end();
+    return v;
+}
+
+uint8_t prefs::rollback_count() {
+    Preferences p;
+    p.begin(kNs, true);
+    uint8_t v = p.getUChar(kRbCnt, 0);
+    p.end();
+    return v;
+}
+
+void prefs::set_rollback_memory(const String& version, uint8_t count) {
+    Preferences p;
+    p.begin(kNs, false);
+    p.putString(kRbVer, version);
+    p.putUChar(kRbCnt, count);
+    p.end();
+}
+
+void prefs::clear_rollback_memory() {
+    Preferences p;
+    p.begin(kNs, false);
+    p.remove(kRbVer);
+    p.remove(kRbCnt);
     p.end();
 }
 

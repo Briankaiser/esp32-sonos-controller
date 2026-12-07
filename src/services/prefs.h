@@ -32,6 +32,13 @@ uint8_t install_source();
 String  install_source_version();
 void    set_install_source(uint8_t source, const String& version);
 
+// Rolled-back-version memory for online updates: the version the bootloader
+// last rolled back and how many times. Cleared by a LAN install or a confirmed boot.
+String  rollback_version();
+uint8_t rollback_count();
+void    set_rollback_memory(const String& version, uint8_t count);
+void    clear_rollback_memory();
+
 // All-or-nothing write of all provisioning fields.
 void store_provisioning(const String& ssid, const String& pass,
                         const String& ota);

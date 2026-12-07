@@ -222,6 +222,24 @@ def check_image(data, version, board):
 # making a release
 # --------------------------------------------------------------------------- #
 
+PROMPTED_ENV = "OPENSONOS_PROMPTED_PASSPHRASE"
+
+
+def resolve_passphrase(private_path, passphrase_env):
+    """Returns the env var name that holds the key's passphrase, or None for an
+    unencrypted key. Prompts once here (before the long builds' result is needed
+    by every board) rather than leaving it to openssl, which cannot prompt when
+    its stdin/stderr are piped."""
+    if passphrase_env:
+        return passphrase_env
+    with open(private_path, "rb") as f:
+        if b"ENCRYPTED" not in f.read(200):
+            return None
+    import getpass
+    os.environ[PROMPTED_ENV] = getpass.getpass("Passphrase for %s: " % os.path.basename(private_path))
+    return PROMPTED_ENV
+
+
 def make_release(repo, version, envs, key_id, key_dir, passphrase_env, trusted_dir,
                  dist_root, dry_run, out=print, warn=None, build=None):
     """Tags, builds, checks, signs and writes dist/releases/<version>/.
@@ -237,6 +255,7 @@ def make_release(repo, version, envs, key_id, key_dir, passphrase_env, trusted_d
     private = rk.private_path(key_dir, key_id)
     if not os.path.isfile(private):
         raise ReleaseError("signing key not found: %s" % private)
+    passphrase_env = resolve_passphrase(private, passphrase_env)
 
     os.makedirs(os.path.join(dist_root, "releases"), exist_ok=True)
     staging = tempfile.mkdtemp(prefix=".making-%s-" % version, dir=os.path.join(dist_root, "releases"))

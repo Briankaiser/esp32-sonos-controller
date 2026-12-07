@@ -72,9 +72,12 @@ def sha256_file(path):
 
 
 def run(cmd, cwd=None, env=None, check=True, capture=True):
-    proc = subprocess.run(cmd, cwd=cwd, env=env, text=True,
-                          stdout=subprocess.PIPE if capture else None,
-                          stderr=subprocess.PIPE if capture else None)
+    try:
+        proc = subprocess.run(cmd, cwd=cwd, env=env, text=True,
+                              stdout=subprocess.PIPE if capture else None,
+                              stderr=subprocess.PIPE if capture else None)
+    except OSError as e:
+        raise ReleaseError("cannot run %s: %s" % (cmd[0], e))
     if check and proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip().splitlines()
         raise ReleaseError("%s failed: %s" % (" ".join(cmd[:3]), detail[-1] if detail else "exit %d" % proc.returncode))
@@ -166,10 +169,21 @@ def check_changelog(repo, version):
 # build and image checks
 # --------------------------------------------------------------------------- #
 
+def find_pio():
+    """pio on PATH, else PlatformIO's own install (not on PATH by default)."""
+    found = shutil.which("pio")
+    if found:
+        return found
+    fallback = os.path.join(os.path.expanduser("~"), ".platformio", "penv", "bin", "pio")
+    if os.path.isfile(fallback):
+        return fallback
+    raise ReleaseError("PlatformIO (`pio`) not found on PATH or in ~/.platformio/penv/bin")
+
+
 def build_env(repo, env_name):
     """Builds one board env as a release build; returns the image path."""
     env = dict(os.environ, OPENSONOS_RELEASE_BUILD="1")
-    proc = run(["pio", "run", "-e", env_name], cwd=repo, env=env, check=False)
+    proc = run([find_pio(), "run", "-e", env_name], cwd=repo, env=env, check=False)
     if proc.returncode != 0:
         tail = (proc.stdout or "").strip().splitlines()[-3:]
         raise ReleaseError("build of %s failed:\n  %s" % (env_name, "\n  ".join(tail)))

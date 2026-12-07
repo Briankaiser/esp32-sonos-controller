@@ -37,6 +37,10 @@ bool tls_gate::acquire(uint32_t timeout_ms) {
     return true;
 }
 
+bool tls_gate::in_use() {
+    return xSemaphoreGetMutexHolder(mutex()) != nullptr;
+}
+
 void tls_gate::release() {
     xSemaphoreGive(mutex());
 }

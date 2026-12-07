@@ -21,6 +21,8 @@
 #include "services/tls_mem.h"
 #include "services/wifi_roam.h"
 #include "services/release/state.h"
+#include "services/release/device/update_task.h"
+#include "services/input_activity.h"
 #include "app/sonos/state.h"
 #include "app/sonos/discovery.h"
 #include "app/sonos/soap.h"
@@ -372,12 +374,18 @@ static void ui_task(void* /*arg*/) {
             }
         }
 
+        {
+            lv_indev_t* touch_indev = lv_indev_get_next(nullptr);
+            if (touch_indev && lv_indev_get_state(touch_indev) == LV_INDEV_STATE_PRESSED) input_activity::note();
+        }
+
         uint32_t next_ms = lv_timer_handler();
         screenshot::poll(); // services pending screenshot requests from web_task
 
         // Drain input events.
         bsp::InputEvent evt;
         while (bsp::pop_event(evt)) {
+            input_activity::note();
             switch (evt.intent) {
                 case bsp::Intent::VolumeDelta: {
                     if (nav::has_modal()) {
@@ -549,6 +557,7 @@ void setup() {
     favorites::init();
     art::start_task();
     lyrics::service::start_task();
+    release::start_update_task();    // idle unless Online Updates is on
     lyrics::service::set_enabled(prefs::lyrics_enabled());  // restore the saved on/off setting
     {
         // An unsigned LAN install can't name its version at upload time; adopt the

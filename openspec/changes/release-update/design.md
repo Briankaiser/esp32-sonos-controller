@@ -117,13 +117,15 @@ Facts checked in the repo (2026-12-02):
   Redirects: ≤3, HTTPS only, host equal to or a dot-boundary subdomain of
   `github.com` / `githubusercontent.com`. `githubusercontent.com` serves
   arbitrary users' content; that is acceptable because the signature, not the
-  host, is the authenticity control. Bundle costs ~100–150 KB flash.
+  host, is the authenticity control. The bundle is the IDF default one already compiled into the Arduino core's
+  `libmbedtls` (no vendored cert file); it measured ≈ 65 KB of flash and moves with
+  the platform version, not with our releases.
 - **Time.** New: SNTP via `configTime` on core 0, started only while Online
   Updates is on (off means no new outbound traffic). No check before time is
   set; result `clock_unset`.
 - **No test backdoor in releases.** Host and trust anchors are compile-time
-  constants. A bench-only build flag may point at the mock server and trust a
-  test CA; when set, the image embeds a marker string. `release.py` aborts if any
+  constants. A bench-only env (`crowpanel_21_round_bench`, never in the release matrix) may point at
+  the mock server and trust a test CA; when set, the image embeds a marker string. `release.py` aborts if any
   image contains the marker, and the flag is defined only in a non-release env.
 - **Where it runs.** A dedicated core-0 task, idle unless enabled. It takes the
   existing `tls_gate`, then streams the response into `Update` with a small heap

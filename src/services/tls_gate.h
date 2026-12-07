@@ -10,6 +10,9 @@ namespace tls_gate {
 bool acquire(uint32_t timeout_ms);
 void release();
 
+// True while some secure fetch holds the gate (non-blocking).
+bool in_use();
+
 // Secure fetches wait (bounded) for internal-RAM headroom inside acquire();
 // counts since boot for /status.
 void headroom_stats(unsigned& waited, unsigned& gave_up);

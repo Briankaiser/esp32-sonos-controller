@@ -34,12 +34,12 @@
 
 ## 5. Online update client (core 0)
 
-- [ ] 5.1 Add time sync (SNTP on core 0, only while Online Updates is on); no check until time is set (`clock_unset`)
-- [ ] 5.2 Enable the certificate bundle (`setCACertBundle`); confirm flash cost and that `github.com` and the asset CDN host both validate
-- [ ] 5.3 Core-0 update task: signed-manifest GET via `tls_gate`, redirect policy, size and time limits, 404 handling, scheduling and back-off
-- [ ] 5.4 Image download through the shared install module; abort when the setting is turned off mid-download
-- [ ] 5.5 Idle gate (no input 60 s, no art/lyrics fetch in flight) with `deferred_busy`
-- [ ] 5.6 Bench-only build flag for mock host / test CA / short intervals, embedding a marker string; defined only in a non-release env
+- [x] 5.1 Add time sync (SNTP on core 0, only while Online Updates is on); no check until time is set (`clock_unset`)
+- [x] 5.2 Enable the certificate bundle (`setCACertBundle` with the IDF default bundle compiled into the Arduino core; measured flash cost ≈ 65 KB). Host-side check: `github.com` (USERTrust ECC) and the asset CDN host (ISRG Root X1) both chain to Mozilla roots. An on-device handshake against both is part of 11.4
+- [x] 5.3 Core-0 update task: signed-manifest GET via `tls_gate`, redirect policy, size and time limits, 404 handling, scheduling and back-off
+- [x] 5.4 Image download through the shared install module; abort when the setting is turned off mid-download
+- [x] 5.5 Idle gate (no input 60 s, no art/lyrics fetch in flight) with `deferred_busy`
+- [x] 5.6 Bench-only build flag for mock host / test CA / short intervals, embedding a marker string; defined only in the non-release `crowpanel_21_round_bench` env
 
 ## 6. Rollback
 

@@ -20,6 +20,7 @@
 #include "services/diag.h"
 #include "services/tls_mem.h"
 #include "services/wifi_roam.h"
+#include "services/release/state.h"
 #include "app/sonos/state.h"
 #include "app/sonos/discovery.h"
 #include "app/sonos/soap.h"
@@ -542,6 +543,11 @@ void setup() {
     art::start_task();
     lyrics::service::start_task();
     lyrics::service::set_enabled(prefs::lyrics_enabled());  // restore the saved on/off setting
+    release::state::init(prefs::online_update_enabled(),
+                         prefs::update_channel() == 1 ? release::Channel::kPrerelease
+                                                      : release::Channel::kProduction,
+                         static_cast<release::InstallSource>(prefs::install_source()),
+                         prefs::install_source_version().c_str(), fw::version());
 
     // Spawn tasks. cmd_task first (priority 4) so its notify handle is registered
     // before the UI task can enqueue any command.

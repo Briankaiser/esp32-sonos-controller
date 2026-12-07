@@ -66,7 +66,7 @@ In both modes, on success the device SHALL apply the firmware, respond with HTTP
 
 ### Requirement: Status Endpoint Reports Online Update State
 
-`GET /status` SHALL report an `online_update` object containing `enabled` (boolean), `channel` (`"production"` or `"prerelease"`), `last_result` (the device's last online-update result string), `last_check_age_s` (seconds since the last check, or `null` if none since boot), `latest_version` (newest version seen, or an empty string) and `pending_verify` (boolean, true while a newly installed image has not yet been confirmed healthy). It SHALL also report `install_source`, naming how the running image was installed: `"online"`, `"lan"`, `"lan_unsigned"`, or `"unknown"` when the device has no record. These values SHALL be read from already-held state and SHALL NOT trigger any outbound request.
+`GET /status` SHALL report an `online_update` object containing `enabled` (boolean), `channel` (`"production"` or `"prerelease"`), `last_result` (the device's last online-update result string), `last_check_age_s` (seconds since the last check, or `null` if none since boot), `latest_version` (newest version seen, or an empty string) and `pending_verify` (boolean, true while a newly installed image has not yet been confirmed healthy). The object SHALL also contain `install_source`, naming how the running image was installed: `"online"`, `"lan"`, `"lan_unsigned"`, or `"unknown"` when the device has no record. These values SHALL be read from already-held state and SHALL NOT trigger any outbound request.
 
 #### Scenario: Default device
 

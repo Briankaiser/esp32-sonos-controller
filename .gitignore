@@ -32,3 +32,6 @@ __pycache__/
 
 # Local release directories produced by scripts/release.py
 dist/
+
+# Generated at build time by scripts/embed_keys.py
+src/services/release/trusted_keys_generated.h

@@ -2,18 +2,18 @@
 
 - [x] 1.1 Key tool `scripts/release_keys.py` (generate, trust, retire, list, check) with tests, the `release-keys/trusted/` public-key set, and `docs/release-keys.md` covering custody, backup storage, and routine and emergency rotation
 - [ ] 1.2 Maintainer generates the primary and backup keypairs with the tool, moves the backup offline, and commits the two public keys
-- [ ] 1.3 Embed the trusted set in the firmware: a build step turns `release-keys/trusted/*.pem` into the compiled-in key list with key identifiers; the build fails with fewer than two keys
-- [ ] 1.4 Define the signed-manifest document (header line + JSON payload, 4096-byte limit); implement the host-side sign/verify helper over exact payload bytes
-- [ ] 1.5 Host unit tests: any-byte tamper, unknown key id, backup-key signature, unknown schema, missing field, oversize
+- [x] 1.3 Embed the trusted set in the firmware: a build step (`scripts/embed_keys.py`) turns `release-keys/trusted/*.pem` into the compiled-in key list with key identifiers; release builds (`OPENSONOS_RELEASE_BUILD=1`) fail with fewer than two keys, ordinary builds warn
+- [x] 1.4 Define the signed-manifest document (header line + JSON payload, 4096-byte limit); implement the host-side sign/verify helper (`scripts/release_manifest.py`) and the device parser/verifier (`src/services/release/manifest.*`, `device/verify_mbedtls.*`)
+- [x] 1.5 Host unit tests: any-byte tamper, unknown key id, backup-key signature, unknown schema, missing field, oversize
 
 ## 2. Version and policy logic (pure, host-testable)
 
-- [ ] 2.1 Semver parse/compare with leading-`v` normalisation and `-rc.N` precedence
-- [ ] 2.2 Dev-build detection (commit distance, `-dirty`, bare hash, `unknown`) → never self-update
-- [ ] 2.3 Eligibility decision: board match, strictly newer, production refuses prerelease versions, rolled-back version retry memory (one retry, then blocked)
-- [ ] 2.4 Schedule and back-off function (10 min first check, 24 h ± 2 h, 15 min doubling to 6 h)
-- [ ] 2.5 Redirect host matcher (dot-boundary allow-list, HTTPS only, ≤3 hops)
-- [ ] 2.6 Native tests for each of the above, including switch-to-production-while-on-rc and the look-alike host
+- [x] 2.1 Semver parse/compare with leading-`v` normalisation and `-rc.N` precedence
+- [x] 2.2 Dev-build detection (commit distance, `-dirty`, bare hash, `unknown`) → never self-update
+- [x] 2.3 Eligibility decision: board match, strictly newer, production refuses prerelease versions, rolled-back version retry memory (one retry, then blocked)
+- [x] 2.4 Schedule and back-off function (10 min first check, 24 h ± 2 h, 15 min doubling to 6 h)
+- [x] 2.5 Redirect host matcher (dot-boundary allow-list, HTTPS only, ≤3 hops)
+- [x] 2.6 Native tests for each of the above, including switch-to-production-while-on-rc and the look-alike host
 
 ## 3. Device settings and state
 

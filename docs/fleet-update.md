@@ -3,6 +3,11 @@
 How to roll a new firmware build out to every OpenSonos controller on the
 network, safely and in one command, using `tools/fleet_update.py`.
 
+> **Signed releases.** The preferred way to deploy is a signed release:
+> `python3 scripts/fleet_update.py --release-dir dist/releases/<version>` (or
+> `--release <version>` / `--channel <name>`), see [releasing.md](releasing.md).
+> A bare `.bin` as described below now needs the explicit `--unsigned` flag.
+
 The updater discovers controllers over the LAN via their `GET /status` endpoint,
 lists them, asks for confirmation, then updates each one **sequentially** — after
 each device it waits for the controller to reboot back **on the new firmware

@@ -4,10 +4,10 @@ How the keys that sign firmware releases are created, stored, checked and
 rotated. The tool is `scripts/release_keys.py` (Python standard library plus the
 `openssl` command; no pip packages).
 
-> **Status.** The key tool and this procedure exist now. Embedding the trusted
-> set in the firmware, signing in `scripts/release.py`, and verification on the
-> device and in `fleet_update.py` are part of the `release-update` change and
-> are not built yet. Until they are, generating keys has no effect on any device.
+> **Status.** The trusted set is embedded in the firmware (`scripts/embed_keys.py`),
+> `scripts/release.py` signs with it, and the device and `fleet_update.py` verify
+> against it. Generating keys and committing the public halves is the one-time
+> maintainer step that remains.
 
 ## The model
 

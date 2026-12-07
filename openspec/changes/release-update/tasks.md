@@ -66,13 +66,13 @@
 
 ## 9. Test infrastructure and project docs
 
-- [ ] 9.1 `scripts/mock_release_server.py` (TLS with a test CA): good, tampered-image, bad-signature, wrong-board, downgrade, rc-on-production, oversize, 404, redirect-to-bad-host, stalled cases
-- [ ] 9.2 "How to cut a release" in `docs/`: make → LAN deploy → publish, prerelease → production on the same commit, offline use, the unsigned override
-- [ ] 9.3 Update `AGENTS.md` (scope boundaries, build-and-test commands for `release.py` and the new `fleet_update.py` options) and `openspec/config.yaml`: online update is allowed, signed-only, opt-in, GitHub Releases only
+- [x] 9.1 `scripts/mock_release_server.py` (TLS with a test CA): good, tampered-image, bad-signature, wrong-board, downgrade, rc-on-production, oversize, 404, redirect-to-bad-host, stalled cases
+- [x] 9.2 "How to cut a release" in `docs/`: make → LAN deploy → publish, prerelease → production on the same commit, offline use, the unsigned override
+- [x] 9.3 Update `AGENTS.md` (scope boundaries, build-and-test commands for `release.py` and the new `fleet_update.py` options) and `openspec/config.yaml`: online update is allowed, signed-only, opt-in, GitHub Releases only
 
 ## 10. Changelog
 
-- [ ] 10.1 Add `## [Unreleased]` entries in `CHANGELOG.md`: the Online Updates setting and channel, firmware version in Settings, and LAN updates now requiring a signed release unless overridden
+- [x] 10.1 Add `## [Unreleased]` entries in `CHANGELOG.md`: the Online Updates setting and channel, firmware version in Settings, and LAN updates now requiring a signed release unless overridden
 
 ## 11. Verification
 

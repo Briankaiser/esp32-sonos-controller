@@ -45,6 +45,12 @@ These are settled decisions. Do not propose reversing them without discussion.
 - **No Sonos cloud or OAuth API.**
 - **No recently-played history.** It is not exposed over UPnP. Favorites only.
 - **No TV or line-in source switching.**
+- **Online firmware updates are opt-in, signed-only and GitHub-Releases-only.**
+  Per-device toggle, default off; manifests are signed offline (ECDSA P-256) and
+  verified on the device against an embedded key set; releases are fetched from
+  this repository's GitHub Releases over HTTPS, never from another host and never
+  through the GitHub API. The LAN path (`fleet_update.py`) is the primary update
+  method and is signed by default.
 - **Lyrics come only from a keyless public lyrics source over the LAN's
   internet uplink** (e.g. LRCLIB) — never from the Sonos cloud/OAuth API and
   never via Home Assistant. Lyrics are strictly best-effort: any failure or
@@ -118,6 +124,14 @@ Debug loop:
 - `curl http://<device-ip>/status` — cached device status as JSON (identity
   marker, firmware version, board identifier, network, home room, GENA-vs-polling).
   Nothing is queried on hit; it is a read of already-held state.
+- `python3 scripts/release.py prerelease|production <version>` — make a signed
+  release into `dist/releases/<version>/` and publish it (`--no-publish`,
+  `--dry-run`; `publish <version>` later). See `docs/releasing.md`.
+- `python3 scripts/fleet_update.py --release-dir dist/releases/<version>` (or
+  `--release <version>` / `--channel <name>`) — deploy a signed release over the
+  LAN, verified on the host first. A bare `.bin` needs `--unsigned`.
+- `python3 scripts/mock_release_server.py` — TLS mock release server for bench
+  builds (`pio run -e crowpanel_21_round_bench`, never released).
 - `python3 tools/fleet_update.py <firmware.bin>` — discover controllers on the
   LAN via `/status` and update them sequentially over OTA with per-device
   verified reboot and abort-on-failure. Firmware images and `/status` are

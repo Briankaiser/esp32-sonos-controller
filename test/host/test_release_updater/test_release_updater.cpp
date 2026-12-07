@@ -20,10 +20,10 @@ void tearDown() {}
 
 struct MemSink : FlashSink {
     size_t slot = 4 * 1024 * 1024;
-    bool begun = false, ended = false, aborted = false;
+    bool begun = false, ended = false, aborted = false, fail_begin = false;
     std::string data;
     size_t slot_size() override { return slot; }
-    bool begin(size_t) override { begun = true; return true; }
+    bool begin(size_t) override { if (fail_begin) return false; begun = true; return true; }
     bool write(const uint8_t* p, size_t n) override { data.append(reinterpret_cast<const char*>(p), n); return true; }
     bool end() override { ended = true; return true; }
     void abort() override { aborted = true; }
@@ -56,10 +56,11 @@ struct FakeNet : Net {
     }
 };
 
-static bool g_clock = true, g_idle = true, g_enabled = true;
+static bool g_clock = true, g_idle = true, g_enabled = true, g_pending = false;
 static bool clock_set() { return g_clock; }
 static bool idle() { return g_idle; }
 static bool enabled() { return g_enabled; }
+static bool pending() { return g_pending; }
 static bool url_ok(const char* u) { return redirect_target_allowed(u); }
 
 static const std::string kImage = std::string("\xE9", 1) + std::string(6000, 'Z') + "app";
@@ -75,8 +76,9 @@ struct Rig {
     UpdaterEnv env;
     Rig(const char* running = "1.2.0", Channel ch = Channel::kProduction) {
         g_clock = g_idle = g_enabled = true;
+        g_pending = false;
         env = UpdaterEnv{&net, &sink, rtest::fake_verify, nullptr, running, "crowpanel_21_round", ch,
-                         RollbackMemory(), clock_set, idle, enabled, default_manifest_url, url_ok};
+                         RollbackMemory(), clock_set, idle, enabled, default_manifest_url, url_ok, pending};
         net.enabled_flag = &g_enabled;
     }
     void offer(const std::string& doc, const char* url = nullptr) {
@@ -199,6 +201,38 @@ void test_busy_defers_the_install_but_still_reports_the_version() {
     TEST_ASSERT_EQUAL_STRING("1.3.0", o.latest_version);
     TEST_ASSERT_FALSE(r.sink.begun);
     TEST_ASSERT_EQUAL_UINT32(1, r.net.requested.size());
+}
+
+void test_unconfirmed_running_image_defers_the_install() {
+    // The running image is the only rollback target until confirmed; never overwrite it.
+    Rig r;
+    g_pending = true;
+    r.offer(rtest::make_doc(kImage, "1.3.0"));
+    UpdateOutcome o = run_update_check(r.env);
+    TEST_ASSERT_EQUAL_STRING("deferred_busy", result_str(o.result));
+    TEST_ASSERT_TRUE(o.manifest_ok);
+    TEST_ASSERT_FALSE(r.sink.begun);
+    TEST_ASSERT_EQUAL_UINT32(1, r.net.requested.size());      // manifest only, no image download
+}
+void test_install_goes_ahead_once_the_image_is_confirmed() {
+    Rig r;
+    r.offer(rtest::make_doc(kImage, "1.3.0"));
+    r.host_image(kImage);
+    g_pending = true;
+    TEST_ASSERT_EQUAL_STRING("deferred_busy", result_str(run_update_check(r.env).result));
+    g_pending = false;
+    UpdateOutcome o = run_update_check(r.env);
+    TEST_ASSERT_EQUAL_STRING("installed", result_str(o.result));
+    TEST_ASSERT_TRUE(o.reboot);
+}
+void test_a_second_install_is_not_started_while_one_holds_the_lock() {
+    Rig r;
+    r.offer(rtest::make_doc(kImage, "1.3.0"));
+    r.host_image(kImage);
+    r.sink.fail_begin = true;                                  // what a held install lock looks like
+    UpdateOutcome o = run_update_check(r.env);
+    TEST_ASSERT_EQUAL_STRING("write_failed", result_str(o.result));
+    TEST_ASSERT_FALSE(o.reboot);
 }
 
 // ── manifest problems ──────────────────────────────────────────────────────
@@ -401,6 +435,9 @@ int main() {
     RUN_TEST(test_rolled_back_once_is_retried);
     RUN_TEST(test_clock_unset_makes_no_connection);
     RUN_TEST(test_busy_defers_the_install_but_still_reports_the_version);
+    RUN_TEST(test_unconfirmed_running_image_defers_the_install);
+    RUN_TEST(test_install_goes_ahead_once_the_image_is_confirmed);
+    RUN_TEST(test_a_second_install_is_not_started_while_one_holds_the_lock);
     RUN_TEST(test_manifest_404);
     RUN_TEST(test_transport_failures_map_to_results);
     RUN_TEST(test_oversize_manifest_is_invalid);

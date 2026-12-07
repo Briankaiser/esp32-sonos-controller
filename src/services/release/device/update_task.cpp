@@ -47,6 +47,7 @@ public:
 
 bool env_clock_set() { return time_sync::is_set(); }
 bool env_enabled()   { return state::snapshot().enabled; }
+bool env_pending()   { return state::snapshot().pending_verify; }
 bool env_idle() {
     return input_activity::idle_for_ms() >= kIdleNeededMs && !tls_gate::in_use();
 }
@@ -76,7 +77,7 @@ void task_main(void*) {
 
         UpdaterEnv env{&net, &sink, verify_with_trusted_keys, nullptr, fw::version(), fw::board(),
                        snap.channel, health::load_rollback_memory(), env_clock_set, env_idle, env_enabled,
-                       default_manifest_url, url_allowed};
+                       default_manifest_url, url_allowed, env_pending};
         const UpdateOutcome out = run_update_check(env);
 
         if (out.manifest_ok) state::set_latest_version(out.latest_version);

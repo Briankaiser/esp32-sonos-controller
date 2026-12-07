@@ -22,12 +22,21 @@ void LanUpload::refuse(Result r, const char* msg) {
 void LanUpload::part_start(const char* field_name) {
     if (status_ == Status::kRefused) { part_ = Part::kIgnored; return; }
 
+    // The running image is the only copy the bootloader can roll back to once the
+    // inactive slot is overwritten, so nothing may be installed until it has
+    // proven itself. (A reboot resolves it either way.)
+    if (cfg_.image_pending) {
+        refuse(Result::kDeferredBusy, "the running firmware is not confirmed yet; try again in a minute");
+        part_ = Part::kIgnored;
+        return;
+    }
+
     if (cfg_.unsigned_mode) {
         // Any file part is the image; only the first one counts.
         if (image_seen_) { part_ = Part::kIgnored; return; }
         image_seen_ = true;
         part_ = Part::kImage;
-        if (!cfg_.sink->begin(0)) { refuse(Result::kWriteFailed, "could not start the update"); return; }
+        if (!cfg_.sink->begin(0)) { refuse(Result::kWriteFailed, "could not start the update (is another update running?)"); return; }
         writing_ = true;
         return;
     }
@@ -49,7 +58,7 @@ void LanUpload::part_start(const char* field_name) {
         const Result r = installer_.begin(manifest_, cfg_.sink);
         if (r != Result::kNone) {
             refuse(r, r == Result::kManifestInvalid ? "image does not fit the update slot"
-                                                    : "could not start the update");
+                                                    : "could not start the update (is another update running?)");
             return;
         }
         writing_ = true;

@@ -29,6 +29,7 @@ public:
         void*       verify_ctx;
         FlashSink*  sink;
         bool        unsigned_mode;
+        bool        image_pending = false;   // the running image is not yet confirmed
     };
 
     enum class Status : uint8_t {

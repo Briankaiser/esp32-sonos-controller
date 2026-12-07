@@ -285,6 +285,20 @@ While an online update image is being downloaded and written, the device SHALL s
 - **WHEN** an install fails verification
 - **THEN** the notice is removed and the previous screen is shown
 
+### Requirement: One Install At A Time, Never Over An Unconfirmed Image
+
+The device SHALL install at most one firmware image at a time, whichever way it arrives. While one install is in progress, an online update SHALL NOT begin and a LAN upload SHALL be refused. While the running image is still awaiting confirmation, the device SHALL NOT begin any install — online, signed LAN or unsigned LAN — because the inactive slot holds the image the bootloader would roll back to. An online update deferred for either reason SHALL be retried by the normal schedule; a refused LAN upload SHALL say that it can be retried.
+
+#### Scenario: LAN upload during an online install
+
+- **WHEN** an online update is writing an image and a LAN upload arrives
+- **THEN** the LAN upload is refused and the online install is unaffected
+
+#### Scenario: Install right after an update
+
+- **WHEN** a LAN upload or online check arrives while the running image is not yet confirmed
+- **THEN** nothing is written, the running image and rollback target are untouched, and the upload is refused (or the check deferred) until the image is confirmed
+
 ### Requirement: New Image Must Prove Healthy Or Roll Back
 
 A newly installed image SHALL start in a pending-verification state enforced by the bootloader, and the device SHALL NOT confirm it at startup. The image is healthy once WiFi has connected and the interface task has run for 60 seconds; only then SHALL the device confirm it. If the device resets for any reason before the image is confirmed — including a crash or a power cycle — the next boot SHALL run the previous image. An image that has not connected to WiFi SHALL simply remain unconfirmed; the device SHALL NOT reboot itself to force a rollback.

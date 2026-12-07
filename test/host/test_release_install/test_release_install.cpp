@@ -7,6 +7,8 @@
 #include <string.h>
 #include <string>
 #include <vector>
+#include <initializer_list>
+#include "services/release/install_lock.h"
 #include "services/release/installer.h"
 #include "services/release/lan_upload.h"
 #include "release_test_util.h"
@@ -338,6 +340,70 @@ static Manifest manifest_for(const std::string& image) {
     return m;
 }
 
+// ── one install at a time / unconfirmed running image ─────────────────────
+
+struct LockSink : MemSink {
+    bool held = false;
+    bool begin(size_t total) override {
+        if (!install_lock::try_acquire()) return false;
+        held = true;
+        return MemSink::begin(total);
+    }
+    bool end() override { bool ok = MemSink::end(); if (held) { install_lock::release(); held = false; } return ok; }
+    void abort() override { MemSink::abort(); if (held) { install_lock::release(); held = false; } }
+};
+
+void test_install_lock_is_exclusive() {
+    TEST_ASSERT_TRUE(install_lock::try_acquire());
+    TEST_ASSERT_TRUE(install_lock::held());
+    TEST_ASSERT_FALSE(install_lock::try_acquire());
+    install_lock::release();
+    TEST_ASSERT_FALSE(install_lock::held());
+    TEST_ASSERT_TRUE(install_lock::try_acquire());
+    install_lock::release();
+}
+void test_second_upload_is_refused_while_another_is_installing() {
+    LockSink a, b;
+    LanUpload first(cfg(&a));
+    LanUpload second(cfg(&b));
+    send(first, "manifest", rtest::make_doc(kImage));
+    first.part_start("image");                                  // first now holds the lock
+    send(second, "manifest", rtest::make_doc(kImage));
+    send(second, "image", kImage);
+    expect_refused(second, Result::kWriteFailed);
+    TEST_ASSERT_FALSE(b.begun);
+    first.part_data(reinterpret_cast<const uint8_t*>(kImage.data()), kImage.size());
+    first.part_end();
+    TEST_ASSERT_TRUE(first.finish() == LanUpload::Status::kComplete);
+    TEST_ASSERT_FALSE(install_lock::held());                    // released when the install finished
+}
+void test_lock_is_released_when_an_upload_is_discarded() {
+    LockSink a;
+    LanUpload u(cfg(&a));
+    send(u, "manifest", rtest::make_doc(kImage));
+    u.part_start("image");
+    u.abort();
+    TEST_ASSERT_FALSE(install_lock::held());
+    LockSink c;
+    LanUpload again(cfg(&c));
+    send(again, "manifest", rtest::make_doc(kImage));
+    send(again, "image", kImage);
+    TEST_ASSERT_TRUE(again.finish() == LanUpload::Status::kComplete);
+}
+void test_unconfirmed_running_image_refuses_every_upload_mode() {
+    for (bool unsigned_mode : {false, true}) {
+        MemSink sink;
+        LanUpload::Config c = cfg(&sink, "1.2.0", unsigned_mode);
+        c.image_pending = true;
+        LanUpload u(c);
+        if (unsigned_mode) send(u, "image", kImage);
+        else { send(u, "manifest", rtest::make_doc(kImage)); send(u, "image", kImage); }
+        expect_refused(u, Result::kDeferredBusy);
+        TEST_ASSERT_FALSE(sink.begun);                          // the rollback target is untouched
+        TEST_ASSERT_EQUAL_UINT32(0, sink.data.size());
+    }
+}
+
 void test_installer_rejects_use_before_begin() {
     Installer inst;
     uint8_t b = 0;
@@ -385,6 +451,10 @@ int main() {
     RUN_TEST(test_image_larger_than_the_slot_is_refused);
     RUN_TEST(test_oversize_manifest_is_refused);
     RUN_TEST(test_flash_failures_are_reported);
+    RUN_TEST(test_install_lock_is_exclusive);
+    RUN_TEST(test_second_upload_is_refused_while_another_is_installing);
+    RUN_TEST(test_lock_is_released_when_an_upload_is_discarded);
+    RUN_TEST(test_unconfirmed_running_image_refuses_every_upload_mode);
     RUN_TEST(test_aborted_upload_discards_the_partial_image);
     RUN_TEST(test_nothing_sent_is_refused);
     RUN_TEST(test_first_failure_is_the_one_reported);

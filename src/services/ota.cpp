@@ -7,6 +7,7 @@
 #include "services/prefs.h"
 #include "services/fw_version.h"
 #include "services/release/lan_upload.h"
+#include "services/release/state.h"
 #include "services/release/device/update_sink.h"
 #include "services/release/device/verify_mbedtls.h"
 
@@ -96,7 +97,8 @@ void register_handler(WebServer& server) {
                 if (!mem) { s_ota_auth = false; return; }
                 const release::LanUpload::Config cfg{
                     fw::version(), fw::board(), release::verify_with_trusted_keys, nullptr, &s_sink,
-                    s_srv->header("X-OTA-Unsigned") == "1"};
+                    s_srv->header("X-OTA-Unsigned") == "1",
+                    release::state::snapshot().pending_verify};
                 s_up = new (mem) release::LanUpload(cfg);
             }
             if (!s_ota_auth) return;

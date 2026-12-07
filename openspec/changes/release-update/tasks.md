@@ -46,6 +46,7 @@
 - [ ] 6.1 Confirm on hardware that the bootloader rolls back an unconfirmed image on reset
 - [x] 6.2 Override `verifyRollbackLater()`; confirm the image after WiFi up + 60 s of interface task, for online and LAN installs alike; no self-reboot while WiFi is down
 - [x] 6.3 NVS rolled-back-version memory (one retry, then blocked); cleared by a LAN install; `rolled_back` reported after the rollback boot
+- [x] 6.4 One install at a time (shared lock in the flash sink) and no install while the running image is unconfirmed, online and LAN alike
 
 ## 7. Release tooling
 

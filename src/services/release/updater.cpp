@@ -97,6 +97,9 @@ UpdateOutcome run_update_check(const UpdaterEnv& env) {
 
     if (!env.url_allowed(m.url)) { out.result = Result::kRedirectRefused; return out; }
 
+    // The running image is the rollback target until confirmed: never overwrite it.
+    if (env.pending && env.pending()) { out.result = Result::kDeferredBusy; return out; }
+
     // 4. Only install when the user is not interacting and nothing else is fetching.
     if (!env.idle()) { out.result = Result::kDeferredBusy; return out; }
 

@@ -48,6 +48,8 @@ struct UpdaterEnv {
     bool (*manifest_url)(char* buf, size_t cap, Channel channel, const char* board);
     // True if a URL named by a signed manifest may be fetched.
     bool (*url_allowed)(const char* url);
+    // True while the running image is awaiting confirmation (optional).
+    bool (*pending)() = nullptr;
 };
 
 struct UpdateOutcome {

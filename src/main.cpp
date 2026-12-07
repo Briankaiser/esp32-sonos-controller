@@ -355,6 +355,13 @@ static void ui_task(void* /*arg*/) {
             vTaskDelay(pdMS_TO_TICKS(16));
             continue;
         }
+        if (s_ota_overlay) {
+            // A failed or aborted update: remove the notice and repaint the screen
+            // underneath. (A successful update reboots and never gets here.)
+            lv_obj_delete(s_ota_overlay);
+            s_ota_overlay = nullptr;
+            lv_obj_invalidate(lv_screen_active());
+        }
 
         // If idle and a touch is active, wake the display and suppress this touch
         // (handled in the BSP touch callback via now_playing_consume_wake_touch()).
@@ -543,6 +550,13 @@ void setup() {
     art::start_task();
     lyrics::service::start_task();
     lyrics::service::set_enabled(prefs::lyrics_enabled());  // restore the saved on/off setting
+    {
+        // An unsigned LAN install can't name its version at upload time; adopt the
+        // running version on the image's first boot so the record stays valid.
+        if (prefs::install_source_version() == "?") {
+            prefs::set_install_source(prefs::install_source(), String(fw::version()));
+        }
+    }
     release::state::init(prefs::online_update_enabled(),
                          prefs::update_channel() == 1 ? release::Channel::kPrerelease
                                                       : release::Channel::kProduction,

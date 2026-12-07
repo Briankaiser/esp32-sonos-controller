@@ -25,11 +25,12 @@
 
 ## 4. Shared install path and LAN endpoint
 
-- [ ] 4.1 Shared install module: verify manifest signature before parsing, check board and version, stream to the inactive slot with incremental SHA-256 capped at the signed size and slot size, verify before `Update.end()`, abort cleanly on any error
-- [ ] 4.2 Rework `src/services/ota.cpp` onto the module: manifest-then-image upload, nothing written before the signature verifies, refusal reasons in the response
-- [ ] 4.3 Unsigned-upload mode on `POST /update` (explicit request, password still required); record `install_source`
-- [ ] 4.4 "Updating…" notice drawn by the interface task, sharing the LAN-OTA display handling (`src/main.cpp:338`) for both transports; attach a `/screenshot` capture
-- [ ] 4.5 Tests for the LAN endpoint rules: no manifest refused, bad signature, digest mismatch, signed downgrade refused, signed release onto a dev build accepted, unsigned mode accepted
+- [x] 4.1 Shared install module: verify manifest signature before parsing, check board and version, stream to the inactive slot with incremental SHA-256 capped at the signed size and slot size, verify before `Update.end()`, abort cleanly on any error
+- [x] 4.2 Rework `src/services/ota.cpp` onto the module: manifest-then-image upload, nothing written before the signature verifies, refusal reasons in the response
+- [x] 4.3 Unsigned-upload mode on `POST /update` (explicit request, password still required); record `install_source`
+- [x] 4.4 "Updating…" notice drawn by the interface task, sharing the LAN-OTA display handling (`ota::set_active`, `src/main.cpp`) for both transports; the notice is now removed when an install fails or aborts
+- [x] 4.5 Tests for the LAN endpoint rules: no manifest refused, bad signature, digest mismatch, signed downgrade refused, signed release onto a dev build accepted, unsigned mode accepted
+- [ ] 4.6 Capture a `/screenshot` of the updating notice (needs a device)
 
 ## 5. Online update client (core 0)
 

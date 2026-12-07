@@ -49,7 +49,13 @@ Facts checked in the repo (2026-12-02):
   upload handler and the online task both feed a shared install module
   (verify manifest → check board/version → stream with hash → activate →
   pending-verify). `POST /update` takes the manifest as the first multipart part
-  so the signature is checked before any flash write.
+  so the signature is checked before any flash write. Wire format: a multipart
+  upload with a `manifest` part followed by an `image` part (the `image` part is
+  refused if no verified manifest preceded it); unsigned-upload mode is the
+  request header `X-OTA-Unsigned: 1` with a single image part. The rules live in
+  `release::LanUpload` (host-tested); `ota.cpp` only adapts the web server's
+  upload callbacks to it, and refusals return HTTP 400 with
+  `<result>: <reason>`.
 - **LAN is signed by default, with an explicit override.** A request header
   selects unsigned-upload mode (`fleet_update.py --unsigned <bin>`); password
   still required. That one mode covers dev builds, downgrades and key-loss

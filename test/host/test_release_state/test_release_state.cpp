@@ -81,6 +81,15 @@ void test_install_source_trusted_only_for_the_image_that_recorded_it() {
     TEST_ASSERT_TRUE(state::snapshot().install_source == InstallSource::kUnknown);
 }
 
+void test_install_source_version_ignores_a_leading_v() {
+    state::init(false, Channel::kProduction, InstallSource::kLan, "1.3.0", "v1.3.0");
+    TEST_ASSERT_TRUE(state::snapshot().install_source == InstallSource::kLan);
+    state::init(false, Channel::kProduction, InstallSource::kLan, "v1.3.0", "1.3.0");
+    TEST_ASSERT_TRUE(state::snapshot().install_source == InstallSource::kLan);
+    state::init(false, Channel::kProduction, InstallSource::kLan, "1.3.0", "v1.3.1");
+    TEST_ASSERT_TRUE(state::snapshot().install_source == InstallSource::kUnknown);
+}
+
 void test_install_source_strings() {
     TEST_ASSERT_EQUAL_STRING("online", install_source_str(InstallSource::kOnline));
     TEST_ASSERT_EQUAL_STRING("lan", install_source_str(InstallSource::kLan));
@@ -111,6 +120,7 @@ int main() {
     RUN_TEST(test_latest_version_and_pending_verify_are_reported);
     RUN_TEST(test_set_result_does_not_count_as_a_check);
     RUN_TEST(test_install_source_trusted_only_for_the_image_that_recorded_it);
+    RUN_TEST(test_install_source_version_ignores_a_leading_v);
     RUN_TEST(test_install_source_strings);
     RUN_TEST(test_long_version_is_truncated_not_overflowed);
     RUN_TEST(test_small_buffer_is_truncated_safely);

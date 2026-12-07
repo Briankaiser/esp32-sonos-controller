@@ -48,6 +48,15 @@ std::mutex g_mu;
 Snapshot   g_s;
 }  // namespace
 
+namespace {
+// Versions are compared ignoring one leading 'v' (git tags carry it, manifests don't).
+bool same_version(const char* a, const char* b) {
+    if (*a == 'v') ++a;
+    if (*b == 'v') ++b;
+    return strcmp(a, b) == 0;
+}
+}  // namespace
+
 void init(bool enabled, Channel channel, InstallSource stored_source,
           const char* stored_source_version, const char* running_version) {
     std::lock_guard<std::mutex> lock(g_mu);
@@ -55,7 +64,7 @@ void init(bool enabled, Channel channel, InstallSource stored_source,
     g_s.enabled = enabled;
     g_s.channel = channel;
     const bool same_image = stored_source_version && running_version &&
-                            strcmp(stored_source_version, running_version) == 0;
+                            same_version(stored_source_version, running_version);
     g_s.install_source = same_image ? stored_source : InstallSource::kUnknown;
 }
 

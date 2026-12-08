@@ -5,6 +5,7 @@
 #include <NetworkClientSecure.h>
 #include <string.h>
 
+#include <esp_heap_caps.h>
 #include "../policy.h"
 #include "../../tls_gate.h"
 
@@ -96,6 +97,42 @@ bool split_url(const char* url, String* host, String* path) {
     return true;
 }
 
+// Reads a Content-Length body into `body` without ever spinning.
+bool read_body(HTTPClient& http, NetworkClientSecure& client, CallbackStream& body, size_t expected) {
+    constexpr size_t   kChunk   = 4096;
+    constexpr uint32_t kStallMs = 20000;     // no bytes for this long = give up
+    uint8_t* buf = static_cast<uint8_t*>(heap_caps_malloc(kChunk, MALLOC_CAP_SPIRAM));
+    if (!buf) buf = static_cast<uint8_t*>(heap_caps_malloc(kChunk, MALLOC_CAP_8BIT));
+    if (!buf) return false;
+    Stream* stream = http.getStreamPtr();
+    size_t got = 0;
+    uint32_t last_data = millis();
+    bool ok = false;
+    while (got < expected) {
+        const int avail = stream->available();
+        if (avail <= 0) {
+            if (!client.connected() && stream->available() <= 0) break;          // closed short
+            if (millis() - last_data > kStallMs) {
+                Serial.printf("[Net] stalled at %u of %u bytes\n", (unsigned)got, (unsigned)expected);
+                break;
+            }
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
+        size_t want = static_cast<size_t>(avail);
+        if (want > kChunk) want = kChunk;
+        if (want > expected - got) want = expected - got;
+        const int n = stream->readBytes(buf, want);
+        if (n <= 0) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
+        if (body.write(buf, static_cast<size_t>(n)) != static_cast<size_t>(n)) break;   // sink stopped
+        got += static_cast<size_t>(n);
+        last_data = millis();
+    }
+    ok = got == expected;
+    heap_caps_free(buf);
+    return ok;
+}
+
 bool is_redirect(int code) { return code == 301 || code == 302 || code == 303 || code == 307 || code == 308; }
 
 }  // namespace
@@ -160,12 +197,23 @@ Net::Status HttpsNet::get(const char* url, size_t max_bytes, BodySink sink, void
         if (code != 200) { http.end(); return Status::kUnreachable; }
 
         CallbackStream body(sink, ctx, max_bytes);
-        const int n = http.writeToStream(&body);
+        const int expected = http.getSize();
+        Serial.printf("[Net] %s%s -> 200, %d bytes, internal free %u\n", host.c_str(), path.c_str(),
+                      expected, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        bool complete = false;
+        if (expected > 0) {
+            // HTTPClient::writeToStream busy-spins in Stream::readBytes whenever the
+            // network is slower than the CPU, which starved IDLE0 and tripped the task
+            // watchdog on hardware. Read only what is available and sleep otherwise;
+            // a stalled connection fails after kStallMs instead of spinning.
+            complete = read_body(http, client, body, static_cast<size_t>(expected));
+        } else {
+            complete = http.writeToStream(&body) >= 0;       // chunked / unknown length
+        }
         http.end();
         if (body.too_large()) return Status::kTooLarge;
         if (body.stopped()) return Status::kAborted;
-        if (n < 0) return Status::kUnreachable;
-        return Status::kOk;
+        return complete ? Status::kOk : Status::kUnreachable;
     }
     return Status::kRedirectRefused;    // too many hops
 }

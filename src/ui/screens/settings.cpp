@@ -482,15 +482,15 @@ void screens::settings_open() {
 
     // ── Update Channel (production / prerelease) ─────────────────────────────
     s_channel_btn = make_list_btn(list, prefs::update_channel() == 1
-                                            ? "Update Channel: Prerelease" : "Update Channel: Production");
+                                            ? "Channel: Prerelease" : "Channel: Production");
     lv_obj_add_event_cb(s_channel_btn, [](lv_event_t*) {
         const uint8_t next = prefs::update_channel() == 1 ? 0 : 1;
         prefs::set_update_channel(next);
         release::state::set_channel(next == 1 ? release::Channel::kPrerelease
                                               : release::Channel::kProduction);
         lv_obj_t* lbl = lv_obj_get_child(s_channel_btn, 0);
-        if (lbl) lv_label_set_text(lbl, next == 1 ? "Update Channel: Prerelease"
-                                                  : "Update Channel: Production");
+        if (lbl) lv_label_set_text(lbl, next == 1 ? "Channel: Prerelease"
+                                                  : "Channel: Production");
     }, LV_EVENT_CLICKED, nullptr);
 
     // ── Running firmware version — read-only ─────────────────────────────────
@@ -498,12 +498,15 @@ void screens::settings_open() {
     lv_obj_t* fw_lbl = lv_list_add_text(list, fw_text.c_str());
     lv_obj_set_style_text_font(fw_lbl, font(FontRole::Caption), 0);
     lv_obj_set_style_text_color(fw_lbl, lv_color_hex(0x888888), 0);
+    lv_obj_set_style_pad_hor(fw_lbl, 20, 0);    // align with the button text above
+    lv_obj_set_style_pad_top(fw_lbl, 8, 0);     // breathing room under the last button
 
     // ── Device IP + SSID — debug aid, not interactive ────────────────────────
     String ip_text = "IP: " + WiFi.localIP().toString() + "   " + WiFi.SSID();
     lv_obj_t* ip_lbl = lv_list_add_text(list, ip_text.c_str());
     lv_obj_set_style_text_font(ip_lbl, font(FontRole::Caption), 0);
     lv_obj_set_style_text_color(ip_lbl, lv_color_hex(0x555555), 0);
+    lv_obj_set_style_pad_hor(ip_lbl, 20, 0);
 
     nav::register_list(list);
 

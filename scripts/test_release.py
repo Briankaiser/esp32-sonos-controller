@@ -58,12 +58,12 @@ else:
 '''
 
 
-def fake_build(repo, env_name):
+def fake_build(repo, env_name, version=None):
     ver = subprocess.run(["git", "describe", "--tags", "--always", "--dirty"], cwd=repo,
                          capture_output=True, text=True).stdout.strip()
     board = os.environ.get("FAKE_BOARD", env_name)
     extra = os.environ.get("FAKE_EXTRA", "")
-    ver = os.environ.get("FAKE_VERSION", ver)
+    ver = os.environ.get("FAKE_VERSION", "v" + version if version else ver)
     data = (b"\x00junk" + b"OPENSONOS_FW_VERSION:" + ver.encode() + b"\x00" +
             b"OPENSONOS_BOARD:" + board.encode() + b"\x00" + extra.encode() + b"tail" * 100)
     path = os.path.join(repo, "fake-%s.bin" % env_name)
@@ -185,6 +185,16 @@ class Making(Base):
         self.assertNotIn("v" + version, self.git("tag", "--list").split())   # tag rolled back
         self.assertEqual(os.listdir(os.path.join(self.dist, "releases")), [])
 
+    def test_build_is_told_its_version_so_shared_tags_do_not_matter(self):
+        seen = []
+        def spy(repo, env_name, version):
+            seen.append(version)
+            return fake_build(repo, env_name, version)
+        self.git("tag", "v1.0.5")                       # another tag already on this commit
+        rel.make_release(self.repo, "1.2.0", ["alpha"], "primary", self.keys, None, self.trusted,
+                         self.dist, False, out=lambda *a: None, build=spy)
+        self.assertEqual(seen, ["1.2.0"])               # explicit, not inferred from git describe
+
     def test_version_mismatch_aborts(self):
         self._refused(FAKE_VERSION="3f2a1b9")
 
@@ -195,10 +205,10 @@ class Making(Base):
         self._refused(FAKE_EXTRA="OPENSONOS_BENCH_UPDATES_ENABLED")
 
     def test_build_failure_aborts_everything(self):
-        def failing(repo, env_name):
+        def failing(repo, env_name, version):
             if env_name == "beta":
                 raise rel.ReleaseError("build of beta failed")
-            return fake_build(repo, env_name)
+            return fake_build(repo, env_name, version)
         with self.assertRaises(rel.ReleaseError):
             rel.make_release(self.repo, "1.1.0", ["alpha", "beta"], "primary", self.keys, None,
                              self.trusted, self.dist, False, out=lambda *a: None, build=failing)

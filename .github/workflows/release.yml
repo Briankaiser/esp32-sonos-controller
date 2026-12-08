@@ -32,6 +32,7 @@ jobs:
       - name: Build ${{ matrix.env }}
         env:
           OPENSONOS_RELEASE_BUILD: "1"
+          OPENSONOS_VERSION: ${{ github.ref_name }}   # two tags can share a commit
         run: pio run -e ${{ matrix.env }}
 
       - name: Record digest

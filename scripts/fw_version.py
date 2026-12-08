@@ -57,7 +57,10 @@ def _write_if_changed(path, content):
 
 project_dir = env.subst("$PROJECT_DIR")
 build_dir = env.subst("$BUILD_DIR")
-version = _git_describe(project_dir) + os.environ.get("OPENSONOS_VERSION_SUFFIX", "")
+# A release build names its version explicitly: two release tags on one commit
+# (e.g. an -rc and the production tag cut from it) make `git describe` ambiguous.
+version = os.environ.get("OPENSONOS_VERSION") or (
+    _git_describe(project_dir) + os.environ.get("OPENSONOS_VERSION_SUFFIX", ""))
 
 # 1. Generated header the firmware includes.
 header = (

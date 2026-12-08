@@ -180,9 +180,9 @@ def find_pio():
     raise ReleaseError("PlatformIO (`pio`) not found on PATH or in ~/.platformio/penv/bin")
 
 
-def build_env(repo, env_name):
+def build_env(repo, env_name, version):
     """Builds one board env as a release build; returns the image path."""
-    env = dict(os.environ, OPENSONOS_RELEASE_BUILD="1")
+    env = dict(os.environ, OPENSONOS_RELEASE_BUILD="1", OPENSONOS_VERSION="v" + version)
     proc = run([find_pio(), "run", "-e", env_name], cwd=repo, env=env, check=False)
     if proc.returncode != 0:
         tail = (proc.stdout or "").strip().splitlines()[-3:]
@@ -269,7 +269,7 @@ def make_release(repo, version, envs, key_id, key_dir, passphrase_env, trusted_d
         digests = {}
         for env_name in envs:
             out("building %s ..." % env_name)
-            path = build(repo, env_name)
+            path = build(repo, env_name, version)
             with open(path, "rb") as f:
                 data = f.read()
             check_image(data, version, env_name)

@@ -20,7 +20,7 @@
 - [x] 3.1 Add `online_update_enabled` (default off) and `update_channel` (default production) to `prefs`
 - [x] 3.2 Add the in-memory update state and result vocabulary; expose `online_update` (including `pending_verify`) and `install_source` on `/status`
 - [x] 3.3 Add the Online Updates, Update Channel and read-only firmware-version entries to the settings screen (slot-based, no pixel literals)
-- [ ] 3.5 Capture a `/screenshot` of the new settings entries and attach it (needs a device)
+- [x] 3.5 Capture a `/screenshot` of the new settings entries and attach it (needs a device)
 - [x] 3.4 Native tests for prefs defaults and status serialization
 
 ## 4. Shared install path and LAN endpoint

@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_random.h>
+#include <esp_task_wdt.h>
 
 #include "../schedule.h"
 #include "../state.h"
@@ -45,6 +46,23 @@ public:
     }
 };
 
+// A check is a few long CPU-bound stretches (TLS handshakes, decrypting and
+// flashing ~2 MB) on core 0. On hardware the task watchdog (5 s on IDLE0) fired
+// mid-download even with the task at idle priority, so the timeout is relaxed for
+// the duration of a check and restored afterwards.
+class WatchdogRelaxed {
+public:
+    WatchdogRelaxed()  { apply(kRelaxedMs); }
+    ~WatchdogRelaxed() { apply(kNormalMs); }
+private:
+    static constexpr uint32_t kRelaxedMs = 60000;
+    static constexpr uint32_t kNormalMs  = 5000;
+    static void apply(uint32_t ms) {
+        const esp_task_wdt_config_t cfg = {ms, 0x3 /* both idle tasks */, true};
+        esp_task_wdt_reconfigure(&cfg);
+    }
+};
+
 bool env_clock_set() { return time_sync::is_set(); }
 bool env_enabled()   { return state::snapshot().enabled; }
 bool env_pending()   { return state::snapshot().pending_verify; }
@@ -78,7 +96,13 @@ void task_main(void*) {
         UpdaterEnv env{&net, &sink, verify_with_trusted_keys, nullptr, fw::version(), fw::board(),
                        snap.channel, health::load_rollback_memory(), env_clock_set, env_idle, env_enabled,
                        default_manifest_url, url_allowed, env_pending};
-        const UpdateOutcome out = run_update_check(env);
+        Serial.printf("[Update] checking (%s channel) at %lu ms\n", channel_str(snap.channel),
+                      (unsigned long)millis());
+        UpdateOutcome out;
+        {
+            WatchdogRelaxed relaxed;
+            out = run_update_check(env);
+        }
 
         if (out.manifest_ok) state::set_latest_version(out.latest_version);
         if (out.result != Result::kNone) {

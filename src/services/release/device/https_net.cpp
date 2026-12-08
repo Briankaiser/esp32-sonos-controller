@@ -56,6 +56,9 @@ public:
         // Downloading a firmware image keeps this priority-1 core-0 task busy for
         // seconds (TLS decrypt + flash write, data always ready). Without a pause
         // IDLE0 never runs and the task watchdog resets the device mid-install.
+        if (total_ / kLogEveryBytes != (total_ - len) / kLogEveryBytes) {
+            Serial.printf("[Net] %u bytes at %lu ms\n", (unsigned)total_, (unsigned long)millis());
+        }
         since_yield_ += len;
         if (since_yield_ >= kYieldEveryBytes) { since_yield_ = 0; vTaskDelay(1); }
         return len;
@@ -75,6 +78,7 @@ private:
     size_t        total_ = 0;
     size_t        since_yield_ = 0;
     static constexpr size_t kYieldEveryBytes = 8 * 1024;
+    static constexpr size_t kLogEveryBytes   = 256 * 1024;
     bool          too_large_ = false;
     bool          stopped_ = false;
 };

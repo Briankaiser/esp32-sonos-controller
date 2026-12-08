@@ -53,6 +53,11 @@ public:
         if (total_ + len > max_) { too_large_ = true; return 0; }
         if (!sink_(ctx_, data, len)) { stopped_ = true; return 0; }
         total_ += len;
+        // Downloading a firmware image keeps this priority-1 core-0 task busy for
+        // seconds (TLS decrypt + flash write, data always ready). Without a pause
+        // IDLE0 never runs and the task watchdog resets the device mid-install.
+        since_yield_ += len;
+        if (since_yield_ >= kYieldEveryBytes) { since_yield_ = 0; vTaskDelay(1); }
         return len;
     }
     size_t write(uint8_t b) override { return write(&b, 1); }
@@ -68,6 +73,8 @@ private:
     void*         ctx_;
     size_t        max_;
     size_t        total_ = 0;
+    size_t        since_yield_ = 0;
+    static constexpr size_t kYieldEveryBytes = 8 * 1024;
     bool          too_large_ = false;
     bool          stopped_ = false;
 };

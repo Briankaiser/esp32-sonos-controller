@@ -157,7 +157,7 @@ void prefs::set_install_source(uint8_t source, const String& version) {
 String prefs::rollback_version() {
     Preferences p;
     p.begin(kNs, true);
-    String v = p.getString(kRbVer, "");
+    String v = p.isKey(kRbVer) ? p.getString(kRbVer, "") : String();   // avoid a NOT_FOUND error log
     p.end();
     return v;
 }

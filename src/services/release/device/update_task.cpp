@@ -102,7 +102,11 @@ void task_main(void*) {
 void start_update_task() {
     // 12 KB: HTTPClient + the TLS handshake call chain are stack-hungry; the TLS
     // buffers themselves live in PSRAM / the heap, not here.
-    xTaskCreatePinnedToCore(task_main, "Update", 12288, nullptr, 1, nullptr, 0);
+    // Priority 0 (the idle priority): this is background work, and a TLS handshake
+    // or an image download is long CPU-bound stretches. Above idle it starved IDLE0
+    // and tripped the task watchdog mid-install; at idle priority it time-slices
+    // with IDLE0 and everything else on core 0 pre-empts it.
+    xTaskCreatePinnedToCore(task_main, "Update", 12288, nullptr, 0, nullptr, 0);
 }
 
 }  // namespace release

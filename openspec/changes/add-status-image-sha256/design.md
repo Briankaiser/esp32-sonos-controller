@@ -7,16 +7,17 @@ afterwards, and the bare-image path has no digest check at all.
 
 ## Decisions
 
-- **Source of truth:** the SHA-256 of the running app partition as the IDF reports
-  it (`esp_partition_get_sha256` on the running partition), not a value remembered
-  at install time. It describes what is actually in flash, including after a
-  rollback or a bare-image install. Verified on hardware against the release
-  manifest digest before the task is closed; if the IDF's image length ever
-  differs from the `.bin` length the field would be misleading, so that check is
-  part of the verification, not an assumption.
+- **Source of truth:** the bytes in the running app partition, not a value
+  remembered at install time, so it also describes a bare-image install or a
+  rollback. The image length is found by walking the app image header (segments,
+  checksum byte, appended 32-byte digest) and exactly those bytes are hashed. That
+  equals the SHA-256 of the installed `.bin`, i.e. the manifest's `sha256`. The IDF's
+  `esp_partition_get_sha256` was tried first and rejected: it stops before the
+  appended digest, so it matches neither the file nor the manifest (found on
+  hardware, 2026-12-09). The header walk is pure code with host tests; it refuses
+  anything that is not a well-formed image that fits the slot.
 - **When:** once, on the art worker's background hook, the first time it runs. It
-  reads flash through the memory-mapped path and takes a few hundred milliseconds
-  at most; it never runs on the interface task and never holds a lock other tasks
+  reads the slot in 4 KB chunks, yielding between chunks, and takes about a second; it never runs on the interface task and never holds a lock other tasks
   want. Cached in a static 65-byte buffer; `/status` only reads it.
 - **Before it is ready:** the field is `null` rather than absent, so a poller can
   tell "not yet" from "old firmware that predates the field".
@@ -26,5 +27,5 @@ afterwards, and the bare-image path has no digest check at all.
 ## Risks
 
 - Reading 1.9 MB of flash could disturb the RGB panel the way flash writes can.
-  Mitigated by using the mapped read path and checking the display during the
+  Mitigated by chunked reads that yield, and by checking the display during the
   first computation on hardware.

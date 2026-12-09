@@ -6,7 +6,10 @@ controller to its own file ~/.opensonos-heaplog/heap-<device_id>.jsonl, then ana
 writes ~/.opensonos-heaplog/report.txt. A macOS notification fires if a leak
 or fragmentation trend is flagged. Stdlib only.
 
-Usage: heap_log.py [--analyze-only] [--until YYYY-MM-DD]
+Usage: heap_log.py [--analyze-only] [--until YYYY-MM-DD] [--watch SECONDS]
+
+--watch keeps running and samples every SECONDS (probing the known addresses
+first, so it is cheap); use it for a day of dense data around an update test.
 """
 import argparse
 import datetime
@@ -32,8 +35,10 @@ EXTRA_FIELDS = ["dip_count", "alloc_fail_count", "alloc_fail_last", "heap_dips",
                 "tls_psram_allocs", "tls_fallback_allocs", "wifi_rssi",
                 "wifi_bssid", "wifi_channel", "wifi_reselects", "fetch_mem",
                 "tls_headroom_waited", "tls_headroom_gave_up",
-                "wifi_power_save"]
+                "wifi_power_save", "task_stacks", "online_update"]
 MIN_FREE_FLOOR = 4 * 1024             # low-water mark below this = near-OOM at some point
+STACK_FLAG_BYTES = 1024               # a task stack with less than this free since boot
+STACK_WATCH_BYTES = 2048              # ... and a softer note below this
 
 
 RETRY_ROUNDS = 3              # extra attempts to find a known device that did not answer
@@ -79,10 +84,18 @@ def _find_all(known):
     return list(found.values())
 
 
-def collect():
+def collect(quick=False):
+    """One sample of every controller. quick=True probes only the known
+    addresses (no subnet scan); devices that miss are caught by a full run."""
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     known = {dev: recs[-1]["ip"] for dev, recs in load().items() if recs and recs[-1].get("ip")}
-    controllers = _find_all(known)
+    if quick and known:
+        controllers = [c for c in (fleet_update.probe_status(ip) for ip in known.values())
+                       if c and c.get("device_id")]
+        if len(controllers) < len(known):
+            controllers = _find_all(known)
+    else:
+        controllers = _find_all(known)
     os.makedirs(LOG_DIR, exist_ok=True)
     for c in controllers:
         dev = c.get("device_id")
@@ -123,6 +136,46 @@ def slope_per_day(points):
     mv = sum(v for _, v in points) / n
     den = sum((t - mt) ** 2 for t, _ in points)
     return None if den == 0 else sum((t - mt) * (v - mv) for t, v in points) / den
+
+
+def merged_dips(recs):
+    """Union of heap_dips across samples of one boot. The firmware keeps only a
+    short ring, so a dip can roll off between two samples; keep every one seen."""
+    seen, out = set(), []
+    for r in recs:
+        for d in r.get("heap_dips") or []:
+            key = (d.get("up_s"), d.get("floor"))
+            if key not in seen:
+                seen.add(key)
+                out.append(d)
+    return sorted(out, key=lambda d: d.get("up_s") or 0)
+
+
+def stack_lows(recs):
+    """{task: lowest min_free seen} across samples of one boot, plus its size."""
+    low, size = {}, {}
+    for r in recs:
+        for name, v in (r.get("task_stacks") or {}).items():
+            if not isinstance(v, dict):
+                continue
+            mf = v.get("min_free")
+            if mf is None:
+                continue
+            if name not in low or mf < low[name]:
+                low[name] = mf
+            size[name] = v.get("size")
+    return low, size
+
+
+def update_summary(recs):
+    """Distinct online-update outcomes in order, e.g. ['installed', 'downgrade_refused']."""
+    out = []
+    for r in recs:
+        ou = r.get("online_update") or {}
+        res = ou.get("last_result")
+        if res and (not out or out[-1] != res):
+            out.append(res)
+    return out
 
 
 def analyze():
@@ -169,6 +222,23 @@ def analyze():
         if last.get("tls_headroom_waited") is not None:
             lines.append("  tls headroom waits=%s gave_up=%s" % (
                 last.get("tls_headroom_waited"), last.get("tls_headroom_gave_up")))
+        low, size = stack_lows(cur)
+        if low:
+            lines.append("  stack headroom (lowest free this boot): " + "  ".join(
+                "%s=%s/%s" % (n, low[n], size.get(n)) for n in sorted(low)))
+            for n, v in sorted(low.items()):
+                if v < STACK_FLAG_BYTES:
+                    flags.append("%s: %s stack only %d B free since boot (of %s)" % (room, n, v, size.get(n)))
+        ou = last.get("online_update") or {}
+        if ou:
+            lines.append("  online update: enabled=%s channel=%s last_result=%s latest=%s source=%s pending_verify=%s" % (
+                ou.get("enabled"), ou.get("channel"), ou.get("last_result"), ou.get("latest_version") or "-",
+                ou.get("install_source"), ou.get("pending_verify")))
+            hist = update_summary(cur)
+            if len(hist) > 1:
+                lines.append("  update results this boot: " + " -> ".join(hist))
+            if ou.get("pending_verify") and (last.get("uptime_s") or 0) > 600:
+                flags.append("%s: firmware still pending verification after %d s" % (room, last["uptime_s"]))
         fm = last.get("fetch_mem") or {}
         for kind, v in sorted(fm.items()):
             if not (v and v.get("count")):
@@ -184,9 +254,12 @@ def analyze():
                     v.get("connect_psram_avg"), v.get("connect_psram_max"))
             lines.append("  fetch_mem %-9s n=%-5s drop max/avg/big: connect=%s first_read=%s done=%s%s" % (
                 kind, v["count"], ph("connect"), ph("first_read"), ph("done"), extra))
-        dips = last.get("heap_dips") or []
-        lines.append("  dips since boot: %s   alloc failures: %s" % (
-            last.get("dip_count", "n/a"), last.get("alloc_fail_count", "n/a")))
+        dips = merged_dips(cur)
+        lines.append("  dips since boot: %s   alloc failures: %s   (%d recorded)" % (
+            last.get("dip_count", "n/a"), last.get("alloc_fail_count", "n/a"), len(dips)))
+        if (last.get("dip_count") or 0) > len(dips):
+            lines.append("    note: %d dip(s) rolled off the firmware ring before being sampled" %
+                         (last["dip_count"] - len(dips)))
         for d in dips[-8:]:
             lines.append("    up=%.2fd floor=%dB largest=%dB dur=%dms new_low=%s active=%s" % (
                 d["up_s"] / 86400, d["floor"], d["largest"], d["dur_ms"], d["new_low"],
@@ -230,12 +303,22 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--analyze-only", action="store_true")
     ap.add_argument("--until", default="2026-12-15", help="stop collecting after this date")
+    ap.add_argument("--watch", type=int, metavar="SECONDS",
+                    help="keep sampling every SECONDS until --until (Ctrl-C to stop)")
     args = ap.parse_args()
 
     if datetime.date.today() > datetime.date.fromisoformat(args.until):
         print("Past --until date %s; nothing to do." % args.until)
         return 0
-    if not args.analyze_only:
+    if args.watch and not args.analyze_only:
+        try:
+            while datetime.date.today() <= datetime.date.fromisoformat(args.until):
+                n = collect(quick=True)
+                print("%s collected %d controller(s)" % (time.strftime("%H:%M:%S"), n), flush=True)
+                time.sleep(args.watch)
+        except KeyboardInterrupt:
+            pass
+    elif not args.analyze_only:
         print("collected %d controller(s)" % collect())
     report, flags = analyze()
     os.makedirs(LOG_DIR, exist_ok=True)

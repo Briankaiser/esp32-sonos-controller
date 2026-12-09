@@ -67,6 +67,27 @@ Nightly samples after node selection (`42517af`), plus a Bathroom test build wit
   the Kitchen art failures (small allocations outside mbedTLS, probably network buffers).
 - Mesh channel moved from 1 to 11 on both boards around 11-13; nodes unchanged.
 
+## Update 2026-12-09 (rc.14, per-phase breakdown)
+
+First `fetch_mem` data, Bathroom on `v0.1.0-rc.14` (unsigned build with the update work moved to the art worker),
+~10 h uptime, 2 lyrics and 2 plain-HTTP art fetches:
+
+- **A lyrics (TLS) fetch costs 17-23 KB of internal RAM** device-wide: connect max 23.6 KB (avg 16.4 KB),
+  first read max 22.4 KB, done 19.6 KB. TLS allocations in PSRAM per connect: ~610, so mbedTLS itself is
+  not the consumer; the cost sits in sockets/lwIP and the TLS client's own buffers (the 16 KB record buffers).
+- **Plain-HTTP art** costs less at connect (1.9 KB) but 10.9 KB average at first read (max 17.5 KB): receive
+  buffers filling as the body arrives.
+- **The one overnight dip** (03:09, floor 1,088 B for 201 ms, largest block stayed 31 KB, no failed allocation)
+  happened during `art_fetch+lyrics_tls`. The gate serializes the two TLS sessions, and the headroom wait never
+  triggered (0 waits, 0 give-ups): the heap was healthy when the fetch started. `art_fetch` is an activity
+  label for the whole fetch, so it can be active while that fetch waits at the gate. The dip is one lyrics
+  fetch's ~20 KB spike landing on top of art decode and network-stack activity.
+- Kitchen had no fetches overnight (no playback), so it has no breakdown and no dip.
+
+Implication: serializing further would not help, and the 40 KB admission threshold already passed. Remaining
+levers are lowering the per-fetch footprint (smaller TLS record buffers, smaller lwIP receive window, smaller
+read chunks) or staggering lyrics away from art decode. Both need Kitchen-like data before a spec.
+
 ## Hypotheses
 
 1. **WiFi/lwIP receive buffers.** A large download over a weak link fills TCP
@@ -93,5 +114,8 @@ Nightly samples after node selection (`42517af`), plus a Bathroom test build wit
 
 ## Tools
 
-`python3 scripts/heap_log.py` (nightly via launchd) and `curl http://<ip>/status`
-— see `dip_count`, `heap_dips`, `heap_internal_min_free`, `tls_psram_allocs`.
+`python3 scripts/heap_log.py` (nightly via launchd; `--watch 300` for dense sampling around an update test) and
+`curl http://<ip>/status` — see `dip_count`, `heap_dips`, `heap_internal_min_free`, `tls_psram_allocs`,
+`fetch_mem`, `task_stacks`, `online_update`. The report merges dips across samples (the firmware ring is short),
+lists the lowest stack headroom per task this boot, and flags any stack under 1 KB or a firmware still
+pending verification after 10 minutes.

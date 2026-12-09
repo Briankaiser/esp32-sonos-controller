@@ -24,6 +24,7 @@
 #include "services/release/device/update_task.h"
 #include "services/release/device/health.h"
 #include "services/input_activity.h"
+#include "services/task_stacks.h"
 #include "app/sonos/state.h"
 #include "app/sonos/discovery.h"
 #include "app/sonos/soap.h"
@@ -559,7 +560,7 @@ void setup() {
     favorites::init();
     art::start_task();
     lyrics::service::start_task();
-    release::start_update_task();    // idle unless Online Updates is on
+    art::set_background_hook(release::update_tick);   // update work shares the art worker
     lyrics::service::set_enabled(prefs::lyrics_enabled());  // restore the saved on/off setting
     // Assess the boot first (pending confirmation / rolled back) from the stored
     // install record, then adopt "?" for an unsigned LAN install that is now running.
@@ -583,9 +584,13 @@ void setup() {
                             nullptr, kSonosTaskPriority, nullptr, 0);
     xTaskCreatePinnedToCore(ui_task, "UI", kUiTaskStackBytes,
                             nullptr, kUiTaskPriority, nullptr, 1);
+    task_stacks::track("Cmd", kCmdTaskStackBytes);
+    task_stacks::track("Sonos", kSonosTaskStackBytes);
+    task_stacks::track("UI", kUiTaskStackBytes);
     if (s_wifi_ok) {
         xTaskCreatePinnedToCore(web_task, "Web", kWebTaskStackBytes,
                                 nullptr, kSonosTaskPriority, nullptr, 0);
+        task_stacks::track("Web", kWebTaskStackBytes);
     }
     // GENA event subscriptions (core 0, prio 3). Started unconditionally — the
     // task idles until WiFi and a home room exist; sonos_task polls until

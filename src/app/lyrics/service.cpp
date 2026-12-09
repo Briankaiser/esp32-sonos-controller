@@ -1,3 +1,4 @@
+#include "services/task_stacks.h"
 #include "service.h"
 #include "lyrics_api.h"
 #include "../../services/diag.h"
@@ -320,6 +321,7 @@ void service::start_task() {
                             kTaskStackBytes, nullptr,
                             1,                    // priority 1 < sonos_task priority 3
                             &s_task_handle, 0);   // core 0
+    task_stacks::track("Lyrics", kTaskStackBytes);
 }
 
 void service::notify_new_track() {

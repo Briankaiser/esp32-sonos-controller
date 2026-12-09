@@ -59,7 +59,7 @@ struct UpdateOutcome {
     char     latest_version[24] = {0};      // its version, when manifest_ok
 };
 
-// Runs one check. Blocking; call from the core-0 update task only.
+// Runs one check. Blocking; call from a core-0 worker only (see update_tick).
 UpdateOutcome run_update_check(const UpdaterEnv& env);
 
 // Maps a transport status to the result reported on /status.

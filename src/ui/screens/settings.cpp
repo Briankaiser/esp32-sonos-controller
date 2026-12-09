@@ -475,7 +475,7 @@ void screens::settings_open() {
     lv_obj_add_event_cb(s_update_btn, [](lv_event_t*) {
         bool next = !prefs::online_update_enabled();
         prefs::set_online_update_enabled(next);
-        release::state::set_enabled(next);   // the update task picks this up without a restart
+        release::state::set_enabled(next);   // the update work picks this up without a restart
         lv_obj_t* lbl = lv_obj_get_child(s_update_btn, 0);
         if (lbl) lv_label_set_text(lbl, next ? "Online Updates: On" : "Online Updates: Off");
     }, LV_EVENT_CLICKED, nullptr);

@@ -1,3 +1,4 @@
+#include "services/task_stacks.h"
 #include "eventing.h"
 #include "gena_parse.h"
 #include "xml_util.h"
@@ -486,4 +487,5 @@ static void event_task(void* /*arg*/) {
 void sonos::eventing::start_task() {
     xTaskCreatePinnedToCore(event_task, "GENA", 8 * 1024, nullptr,
                             /*priority=*/3, nullptr, /*core=*/0);
+    task_stacks::track("GENA", 8 * 1024);
 }

@@ -1,3 +1,4 @@
+#include "services/task_stacks.h"
 #include "art.h"
 #include "state.h"
 #include "playback.h"
@@ -417,11 +418,17 @@ static void fetch_and_decode(const String& url,
                   (unsigned long)s_last_fetch_ms, (unsigned long)decode_ms);
 }
 
+static void (*s_background_hook)() = nullptr;
+
 // ── Art task body ─────────────────────────────────────────────────────────────
 
 static void art_task_body(void* /*arg*/) {
     for (;;) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);  // block until notified
+        // Wake on a new-art notification, or once a second to run background work
+        // that shares this task's stack (the online-update schedule).
+        const uint32_t notified = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
+        if (s_background_hook) s_background_hook();
+        if (!notified) continue;
 
         sonos::PlaybackState pb  = sonos::playback::snapshot();
         ArtState             cur = art::snapshot();
@@ -476,7 +483,10 @@ void art::start_task() {
                             kArtTaskStackBytes, nullptr,
                             1,                  // priority 1 < sonos_task priority 3
                             &s_art_task_handle, 0);  // core 0
+    task_stacks::track("Art", kArtTaskStackBytes);
 }
+
+void art::set_background_hook(void (*hook)()) { s_background_hook = hook; }
 
 void art::notify_new_uri() {
     if (s_art_task_handle) xTaskNotifyGive(s_art_task_handle);

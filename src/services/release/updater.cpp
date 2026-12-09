@@ -2,6 +2,8 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <memory>
+#include <new>
 
 namespace release {
 
@@ -78,13 +80,17 @@ UpdateOutcome run_update_check(const UpdaterEnv& env) {
     }
 
     // 1. Fetch the signed manifest.
-    ManifestBuf mb;
-    Net::Status ns = env.net->get(url, kMaxManifestBytes, collect_manifest, &mb);
+    // The 4 KB document buffer lives on the heap, not this task's stack: the TLS
+    // call chain below it is deep and the stack is shared with the art worker.
+    std::unique_ptr<ManifestBuf> mb(new (std::nothrow) ManifestBuf());
+    if (!mb) { out.result = Result::kMemoryWaitGaveUp; return out; }
+    Net::Status ns = env.net->get(url, kMaxManifestBytes, collect_manifest, mb.get());
     if (ns != Net::Status::kOk) { out.result = net_status_result(ns); return out; }
 
     // 2. Verify the signature, then parse.
     Manifest m;
-    Result r = parse_signed(mb.data, mb.len, env.verify, env.verify_ctx, &m);
+    Result r = parse_signed(mb->data, mb->len, env.verify, env.verify_ctx, &m);
+    mb.reset();                                   // not needed while the image downloads
     if (r != Result::kNone) { out.result = r; return out; }
     out.manifest_ok = true;
     strncpy(out.latest_version, m.version, sizeof(out.latest_version) - 1);

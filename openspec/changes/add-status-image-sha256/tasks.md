@@ -9,6 +9,6 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Both PlatformIO envs build (`crowpanel_21_round`, `ref_rect_stub`); `pio test -e test_native` passes
-- [ ] 2.2 `openspec validate --all --strict` is clean
-- [ ] 2.3 Hardware: `image_sha256` equals the release manifest digest after a signed LAN push and after an online pull; no display disturbance while it is computed
+- [x] 2.1 Both PlatformIO envs build (`crowpanel_21_round`, `ref_rect_stub`); `pio test -e test_native` passes
+- [x] 2.2 `openspec validate --all --strict` is clean
+- [x] 2.3 (2026-12-09, rc.16 on both controllers, display fine) Hardware: `image_sha256` equals the release manifest digest after a signed LAN push and after an online pull; no display disturbance while it is computed

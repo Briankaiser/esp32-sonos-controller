@@ -11,6 +11,8 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 ### Added
 
 - `/status` reports `image_sha256`, the SHA-256 of the running firmware image, so an installed image can be compared with its release manifest ([add-status-image-sha256](openspec/changes/add-status-image-sha256/)).

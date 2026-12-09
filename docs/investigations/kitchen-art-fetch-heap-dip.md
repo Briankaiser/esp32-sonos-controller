@@ -105,6 +105,21 @@ Conclusion: an install's floor (~3.7 KB) is the same size as the ordinary lyrics
 no failure. It is not worse than normal operation, but it is thin margin, which is why the per-fetch footprint work
 above still matters. The 55 fps gate was not measured: `/status` has no frame-rate figure and no overlay exists.
 
+## Update 2026-12-09 (WiFi power save off, comparison)
+
+Power save has been `none` since 2026-12-06 (`e37bba6`). Dips per day of uptime, per boot, from the nightly log:
+
+| | Before (Oct 28 - Dec 4) | After, same code otherwise (`e37bba6`, 2.5 d) |
+|---|---|---|
+| Bathroom | 0.3-1.3 dips/d, floors 0.6-1.2 KB (one 1.6 d boot with none) | **0 dips, floor 35.7 KB** |
+| Kitchen | 0.1-2.6 dips/d, floors 0.3-1.3 KB | 4 dips (1.6/d), floor 288 B |
+
+Bathroom improved, Kitchen did not. With one 2.5-day boot per board and a baseline that already swings 0-3.8 dips/d,
+this is not enough to say power save was the cause of Bathroom's quiet run (a 1.6-day boot in November also had no
+dips), and Kitchen (weaker link, -76 to -50 dBm) shows no benefit. Later builds change several other memory
+behaviours at once (update work on the art worker, stack changes), so they cannot be compared. Conclusion: no proven
+effect; kept because it costs nothing on a mains-powered controller and removes one source of bursty receive buffers.
+
 ## Hypotheses
 
 1. **WiFi/lwIP receive buffers.** A large download over a weak link fills TCP

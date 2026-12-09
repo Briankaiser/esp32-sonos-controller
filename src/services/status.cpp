@@ -1,3 +1,4 @@
+#include "task_stacks.h"
 #include "status.h"
 #include "prefs.h"
 #include "fw_version.h"
@@ -79,6 +80,7 @@ static void handle_get_status() {
         release::write_status_json(release::state::snapshot(), millis(), ou, sizeof(ou));
         json += ou;
     }
+    json += task_stacks::json_fragment();
     json += diag::json_fragment() + "\n";
     json += "}";
 

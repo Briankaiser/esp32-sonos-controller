@@ -6,7 +6,7 @@
 #include "result.h"
 
 // In-memory online-update state: what /status reports and what the settings UI
-// reads. Written by the update task (core 0) and the settings UI / LAN upload
+// reads. Written by the update work (core 0) and the settings UI / LAN upload
 // path, read by the web server — guarded by a mutex inside state.cpp.
 namespace release {
 

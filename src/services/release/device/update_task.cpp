@@ -23,7 +23,6 @@ namespace release {
 
 namespace {
 
-constexpr uint32_t kTickMs        = 1000;
 constexpr uint32_t kIdleNeededMs  = 60u * 1000u;
 constexpr uint32_t kOverlayLeadMs = 150;     // let the interface task draw the notice first
 
@@ -70,67 +69,55 @@ bool env_idle() {
     return input_activity::idle_for_ms() >= kIdleNeededMs && !tls_gate::in_use();
 }
 
-void task_main(void*) {
-    static HttpsNet net;
-    static OnlineSink sink;
-    Schedule schedule;
-    schedule.start(millis());
-
-    for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(kTickMs));
-        health::tick();   // confirms a pending image whether or not Online Updates is on
-
-        const Snapshot snap = state::snapshot();
-        schedule.set_enabled(snap.enabled, millis());
-        if (!snap.enabled || WiFi.status() != WL_CONNECTED) continue;
-
-        time_sync::begin();                               // a no-op after the first call
-#ifndef OPENSONOS_BENCH_UPDATES
-        if (!schedule.due(millis())) continue;
-#else
-        static uint32_t last_bench = 0;
-        if (millis() - last_bench < kBenchPollMs && last_bench != 0) continue;
-        last_bench = millis();
-#endif
-
-        UpdaterEnv env{&net, &sink, verify_with_trusted_keys, nullptr, fw::version(), fw::board(),
-                       snap.channel, health::load_rollback_memory(), env_clock_set, env_idle, env_enabled,
-                       default_manifest_url, url_allowed, env_pending};
-        Serial.printf("[Update] checking (%s channel) at %lu ms\n", channel_str(snap.channel),
-                      (unsigned long)millis());
-        UpdateOutcome out;
-        {
-            WatchdogRelaxed relaxed;
-            out = run_update_check(env);
-        }
-
-        if (out.manifest_ok) state::set_latest_version(out.latest_version);
-        if (out.result != Result::kNone) {
-            state::record_check(out.result, millis());
-            Serial.printf("[Update] check: %s\n", result_str(out.result));
-        }
-        schedule.on_result(out.result == Result::kNone ? Result::kUpToDate : out.result,
-                           millis(), esp_random());
-
-        if (out.reboot) {
-            prefs::set_install_source(1, String(out.latest_version));
-            Serial.printf("[Update] installed %s — restarting\n", out.latest_version);
-            vTaskDelay(pdMS_TO_TICKS(500));
-            ESP.restart();
-        }
-    }
-}
-
 }  // namespace
 
-void start_update_task() {
-    // 12 KB: HTTPClient + the TLS handshake call chain are stack-hungry; the TLS
-    // buffers themselves live in PSRAM / the heap, not here.
-    // Priority 0 (the idle priority): this is background work, and a TLS handshake
-    // or an image download is long CPU-bound stretches. Above idle it starved IDLE0
-    // and tripped the task watchdog mid-install; at idle priority it time-slices
-    // with IDLE0 and everything else on core 0 pre-empts it.
-    xTaskCreatePinnedToCore(task_main, "Update", 12288, nullptr, 0, nullptr, 0);
+void update_tick() {
+    static HttpsNet net;
+    static OnlineSink sink;
+    static Schedule schedule;
+    static bool started = false;
+    if (!started) { schedule.start(millis()); started = true; }
+
+    health::tick();   // confirms a pending image whether or not Online Updates is on
+
+    const Snapshot snap = state::snapshot();
+    schedule.set_enabled(snap.enabled, millis());
+    if (!snap.enabled || WiFi.status() != WL_CONNECTED) return;
+
+    time_sync::begin();                               // a no-op after the first call
+#ifndef OPENSONOS_BENCH_UPDATES
+    if (!schedule.due(millis())) return;
+#else
+    static uint32_t last_bench = 0;
+    if (millis() - last_bench < kBenchPollMs && last_bench != 0) return;
+    last_bench = millis();
+#endif
+
+    UpdaterEnv env{&net, &sink, verify_with_trusted_keys, nullptr, fw::version(), fw::board(),
+                   snap.channel, health::load_rollback_memory(), env_clock_set, env_idle, env_enabled,
+                   default_manifest_url, url_allowed, env_pending};
+    Serial.printf("[Update] checking (%s channel) at %lu ms\n", channel_str(snap.channel),
+                  (unsigned long)millis());
+    UpdateOutcome out;
+    {
+        WatchdogRelaxed relaxed;
+        out = run_update_check(env);
+    }
+
+    if (out.manifest_ok) state::set_latest_version(out.latest_version);
+    if (out.result != Result::kNone) {
+        state::record_check(out.result, millis());
+        Serial.printf("[Update] check: %s\n", result_str(out.result));
+    }
+    schedule.on_result(out.result == Result::kNone ? Result::kUpToDate : out.result,
+                       millis(), esp_random());
+
+    if (out.reboot) {
+        prefs::set_install_source(1, String(out.latest_version));
+        Serial.printf("[Update] installed %s — restarting\n", out.latest_version);
+        vTaskDelay(pdMS_TO_TICKS(500));
+        ESP.restart();
+    }
 }
 
 }  // namespace release

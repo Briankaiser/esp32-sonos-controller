@@ -4,6 +4,7 @@
 #include "fw_version.h"
 #include "diag.h"
 #include "tls_gate.h"
+#include "image_digest.h"
 #include "tls_mem.h"
 #include "wifi_roam.h"
 #include "release/state.h"
@@ -43,6 +44,10 @@ static void handle_get_status() {
     json += "  \"device\": \"opensonos-controller\",\n";
     json += "  \"firmware_version\": " + json_str(fw::version()) + ",\n";
     json += "  \"board\": " + json_str(fw::board()) + ",\n";
+    {
+        const char* sha = image_digest::hex();
+        json += "  \"image_sha256\": " + (sha ? json_str(String(sha)) : String("null")) + ",\n";
+    }
     char dev_id[13];
     snprintf(dev_id, sizeof(dev_id), "%012llx", (unsigned long long)ESP.getEfuseMac());
     json += "  \"device_id\": " + json_str(String(dev_id)) + ",\n";

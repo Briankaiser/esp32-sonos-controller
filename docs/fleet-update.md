@@ -119,6 +119,17 @@ Environment: `OPENSONOS_OTA_PASSWORD` — the OTA password (prompted if unset).
 
 ---
 
+## Checking that a device runs a release
+
+`/status` reports `image_sha256`, the SHA-256 of the image in the running slot. For
+a signed release it equals the `sha256` in that release's manifest, however the
+image arrived (LAN push or online pull). It is `null` for a few seconds after boot.
+
+```bash
+curl -s http://<device-ip>/status | python3 -c "import sys,json; print(json.load(sys.stdin)['image_sha256'])"
+python3 -c "import json; print(json.load(open('dist/releases/<version>/release.json'))['images'])"   # digest per board
+```
+
 ## Board targeting
 
 Different controller boards (e.g. `crowpanel_21_round` vs `ref_rect_stub`) need

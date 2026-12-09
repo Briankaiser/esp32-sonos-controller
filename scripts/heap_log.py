@@ -35,7 +35,7 @@ EXTRA_FIELDS = ["dip_count", "alloc_fail_count", "alloc_fail_last", "heap_dips",
                 "tls_psram_allocs", "tls_fallback_allocs", "wifi_rssi",
                 "wifi_bssid", "wifi_channel", "wifi_reselects", "fetch_mem",
                 "tls_headroom_waited", "tls_headroom_gave_up",
-                "wifi_power_save", "task_stacks", "online_update"]
+                "wifi_power_save", "task_stacks", "online_update", "image_sha256"]
 MIN_FREE_FLOOR = 4 * 1024             # low-water mark below this = near-OOM at some point
 STACK_FLAG_BYTES = 1024               # a task stack with less than this free since boot
 STACK_WATCH_BYTES = 2048              # ... and a softer note below this
@@ -222,6 +222,8 @@ def analyze():
         if last.get("tls_headroom_waited") is not None:
             lines.append("  tls headroom waits=%s gave_up=%s" % (
                 last.get("tls_headroom_waited"), last.get("tls_headroom_gave_up")))
+        if last.get("image_sha256"):
+            lines.append("  image sha256: %s" % last["image_sha256"])
         low, size = stack_lows(cur)
         if low:
             lines.append("  stack headroom (lowest free this boot): " + "  ".join(

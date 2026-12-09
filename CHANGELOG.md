@@ -13,6 +13,7 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 
 ### Added
 
+- `/status` reports `image_sha256`, the SHA-256 of the running firmware image, so an installed image can be compared with its release manifest ([add-status-image-sha256](openspec/changes/add-status-image-sha256/)).
 - Settings has an **Online Updates** switch (off by default) and an **Update Channel**
   choice (production or prerelease): when on, the controller checks once a day for a
   signed firmware release for its board and installs it when idle, never downgrading,

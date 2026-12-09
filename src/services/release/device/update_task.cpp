@@ -18,6 +18,7 @@
 #include "../../ota.h"
 #include "../../prefs.h"
 #include "../../tls_gate.h"
+#include "../../image_digest.h"
 
 namespace release {
 
@@ -78,6 +79,7 @@ void update_tick() {
     static bool started = false;
     if (!started) { schedule.start(millis()); started = true; }
 
+    image_digest::compute_once();   // /status image_sha256; once, on this background task
     health::tick();   // confirms a pending image whether or not Online Updates is on
 
     const Snapshot snap = state::snapshot();

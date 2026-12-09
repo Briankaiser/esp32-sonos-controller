@@ -55,7 +55,7 @@
 - [x] 7.3 Sign locally, self-verify against the embedded public keys, write `dist/releases/<version>/`; `--no-publish` stops here with no network use; `--dry-run` leaves no tag or directory behind
 - [x] 7.4 `release.py publish <version>` (also the second half of `prerelease|production`): push tag, upload the directory's files unchanged, re-download and compare digests, publish, move channel pointers last (production moves both; prerelease moves one)
 - [x] 7.5 `.github/workflows/release.yml`: on `v*` tag, `fetch-depth: 0`, build every env, publish image digests only; `release.py` compares and warns on mismatch
-- [ ] 7.6 Create the `channel-production` and `channel-prerelease` pointer releases and the repository's first version tag
+- [x] 7.6 Create the `channel-production` and `channel-prerelease` pointer releases and the repository's first version tag (2026-12-09: channel-prerelease from rc.3, channel-production and tag v0.1.0 created by the 0.1.0 release)
 - [x] 7.7 Script tests against a fake `gh`: refusals, dry run leaves nothing behind, publish uploads unchanged bytes, pointer ordering
 
 ## 8. Fleet tool
@@ -88,4 +88,4 @@
 - [x] 11.9 Hardware: key rotation — install a release that swaps the trusted set; the dropped key is refused and the new key accepted, over both transports (2026-12-09: real routine rotation primary -> 2026a. rc.17 signed by primary, trusting primary+backup+2026a, taken by Bathroom over the LAN and Kitchen online; primary retired; rc.18 signed by 2026a taken the same two ways; a release signed by retired primary then refused by the device with `signature_invalid` over the LAN. Online refusal of the retired key not run separately: same verify function)
 - [x] 11.10 Make a release and deploy it over the LAN with the internet uplink disconnected (2026-12-09: verified by the maintainer)
 - [x] 11.11 Hardware: memory floors on `/status` stay acceptable during a real TLS download; 55 fps gate unaffected while idle with updates enabled (2026-12-09: memory half verified, fps half NOT measured. Live 1 Hz capture of a real online install on Kitchen: internal low-water 3.7 KB during the TLS sessions, Art stack min free 5.4 KB, no failed allocations, install verified and confirmed; five earlier installs never under 18 KB. No frame-rate figure or overlay exists to measure the 55 fps gate; see docs/investigations/kitchen-art-fetch-heap-dip.md)
-- [ ] 11.12 Cut a real `-rc` release end to end with `release.py`, update a bench device over the internet, then promote to production
+- [x] 11.12 Cut a real `-rc` release end to end with `release.py`, update a bench device over the internet, then promote to production (2026-12-09: rc.3 through rc.18 cut and installed over the internet; 0.1.0 promoted to production; Kitchen on the production channel and Bathroom on prerelease both pulled it online, image_sha256 equal to the manifest digest)

@@ -15,21 +15,21 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 
 ### Added
 
-- `/status` reports `image_sha256`, the SHA-256 of the running firmware image, so an installed image can be compared with its release manifest ([add-status-image-sha256](openspec/changes/add-status-image-sha256/)).
+- `/status` reports `image_sha256`, the SHA-256 of the running firmware image, so an installed image can be compared with its release manifest ([add-status-image-sha256](openspec/changes/archive/2026-12-09-add-status-image-sha256/)).
 - Settings has an **Online Updates** switch (off by default) and an **Update Channel**
   choice (production or prerelease): when on, the controller checks once a day for a
   signed firmware release for its board and installs it when idle, never downgrading,
   and rolls back to the previous firmware if the new one does not come up healthy.
   Settings also shows the running firmware version, and `/status` reports the
   online-update state and how the current firmware was installed
-  ([change](openspec/changes/release-update/)).
+  ([change](openspec/changes/archive/2026-12-09-release-update/)).
 
 ### Changed
 
 - LAN firmware updates now require a signed release (`fleet_update.py --release-dir`,
   `--release` or `--channel`); installing a bare image needs the explicit
   `--unsigned` override
-  ([change](openspec/changes/release-update/)).
+  ([change](openspec/changes/archive/2026-12-09-release-update/)).
 
 ### Fixed
 

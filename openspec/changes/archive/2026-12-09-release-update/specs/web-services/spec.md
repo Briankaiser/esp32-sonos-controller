@@ -10,7 +10,7 @@ The device SHALL accept an image with no manifest only when the request explicit
 
 In both modes, on success the device SHALL apply the firmware, respond with HTTP 200 and reboot, and the new image SHALL be subject to the same healthy-or-roll-back rule as an online update. On refusal the response SHALL state the reason.
 
-#### Scenario: Signed upload applies firmware and reboots
+#### Scenario: Authenticated upload applies firmware and reboots
 
 - **WHEN** a client sends `POST /update` with the correct password, a validly signed manifest for this board with a newer version, and the matching image
 - **THEN** the device writes the firmware

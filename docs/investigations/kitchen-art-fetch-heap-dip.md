@@ -88,6 +88,23 @@ Implication: serializing further would not help, and the 40 KB admission thresho
 levers are lowering the per-fetch footprint (smaller TLS record buffers, smaller lwIP receive window, smaller
 read chunks) or staggering lyrics away from art decode. Both need Kitchen-like data before a spec.
 
+## Update 2026-12-09 (online install, live 1 Hz capture)
+
+Kitchen pulled rc.18 online while `/status` was polled once a second (the update work now runs on the art worker):
+
+- Idle before the check: internal free ~72 KB, low-water 59.7 KB, largest block 31.7 KB.
+- At the check (~605 s after boot): free fell to 63.9 KB with the largest block down to 20.5 KB, then the low-water
+  mark dropped to **3.9 KB** within 5 s and to **3.7 KB** at ~628 s (two dips recorded); free recovered to ~71 KB.
+- Art stack minimum free **5.4 KB** (of 12 KB). **No failed allocations.** The install completed, was verified,
+  rebooted and confirmed.
+- The two dips line up with the TLS sessions of the check (manifest, then the redirected image download); the
+  dip detail (`heap_dips` activity list) was lost with the reboot, because the poller did not record it. The five
+  earlier online installs, sampled once a minute, never caught a low-water mark under 18 KB, so the dip is brief.
+
+Conclusion: an install's floor (~3.7 KB) is the same size as the ordinary lyrics/art fetch dips (1-4 KB) and caused
+no failure. It is not worse than normal operation, but it is thin margin, which is why the per-fetch footprint work
+above still matters. The 55 fps gate was not measured: `/status` has no frame-rate figure and no overlay exists.
+
 ## Hypotheses
 
 1. **WiFi/lwIP receive buffers.** A large download over a weak link fills TCP

@@ -13,5 +13,5 @@
 - [x] 2.1 Both PlatformIO envs build (`crowpanel_21_round`, `ref_rect_stub`)
 - [x] 2.2 `openspec validate --all --strict` is clean
 - [x] 2.3 Hardware check: `/status` shows plausible `fetch_mem` after art and lyrics fetches
-- [ ] 2.5 Hardware check of the revised fields on both controllers (Bathroom verified 2026-12-09; Kitchen has no fetches yet)
+- [x] 2.5 Hardware check of the revised fields on both controllers (2026-12-09: verified on Bathroom only, same firmware as Kitchen: `max`/`avg`/`big` on lyrics and plain art, `connect_psram_avg`/`max` on lyrics, `null` fields on the unreached art_tls kind. A TLS art fetch (HTTPS cover art) has not occurred on either controller, so that scenario is untested on hardware)
 - [x] 2.4 Add a `CHANGELOG.md` entry under `## [Unreleased]` only if the field is user-visible

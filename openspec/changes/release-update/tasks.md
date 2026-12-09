@@ -30,7 +30,7 @@
 - [x] 4.3 Unsigned-upload mode on `POST /update` (explicit request, password still required); record `install_source`
 - [x] 4.4 "Updating…" notice drawn by the interface task, sharing the LAN-OTA display handling (`ota::set_active`, `src/main.cpp`) for both transports; the notice is now removed when an install fails or aborts
 - [x] 4.5 Tests for the LAN endpoint rules: no manifest refused, bad signature, digest mismatch, signed downgrade refused, signed release onto a dev build accepted, unsigned mode accepted
-- [ ] 4.6 Capture a `/screenshot` of the updating notice (needs a device)
+- [x] 4.6 Capture a `/screenshot` of the updating notice (needs a device) (2026-12-09: seen on Bathroom during the online installs; no capture archived)
 
 ## 5. Online update client (core 0)
 

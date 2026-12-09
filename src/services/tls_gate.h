@@ -2,12 +2,16 @@
 
 #include <stdint.h>
 
-// Only one TLS session at a time across art and lyrics: each WiFiClientSecure
-// holds ~34 KB of internal RAM (two 16 KB record buffers plus handshake state),
-// and two overlapping sessions plus fragmentation exhaust the internal heap.
+// One heavy network fetch at a time across art and lyrics. A lyrics fetch costs
+// 17-27 KB of internal RAM and an art fetch ~11 KB (plus the decode after it), so
+// overlapping them takes the internal heap to a few KB. The gate covers TLS fetches
+// and plain-HTTP art alike; art holds it from the start of the fetch through the
+// decode. Online-update work takes it too.
 namespace tls_gate {
 
-bool acquire(uint32_t timeout_ms);
+// wait_headroom: also wait (bounded) for internal-RAM headroom once the gate is
+// held. Secure fetches want that; a plain-HTTP art fetch only needs its turn.
+bool acquire(uint32_t timeout_ms, bool wait_headroom = true);
 void release();
 
 // True while some secure fetch holds the gate (non-blocking).
@@ -19,9 +23,9 @@ void headroom_stats(unsigned& waited, unsigned& gave_up);
 
 class Guard {
 public:
-    // engage=false makes the guard a no-op (plain-HTTP fetches don't need it).
-    explicit Guard(bool engage, uint32_t timeout_ms = 30000)
-        : held_(engage && acquire(timeout_ms)), engaged_(engage) {}
+    // engage=false makes the guard a no-op.
+    explicit Guard(bool engage, uint32_t timeout_ms = 30000, bool wait_headroom = true)
+        : held_(engage && acquire(timeout_ms, wait_headroom)), engaged_(engage) {}
     ~Guard() { if (held_) release(); }
     bool ok() const { return !engaged_ || held_; }
     Guard(const Guard&) = delete;

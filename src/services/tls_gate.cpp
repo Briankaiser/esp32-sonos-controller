@@ -21,8 +21,9 @@ static SemaphoreHandle_t mutex() {
     return m;
 }
 
-bool tls_gate::acquire(uint32_t timeout_ms) {
+bool tls_gate::acquire(uint32_t timeout_ms, bool wait_headroom) {
     if (xSemaphoreTake(mutex(), pdMS_TO_TICKS(timeout_ms)) != pdTRUE) return false;
+    if (!wait_headroom) return true;     // plain-HTTP art: only needed its turn
     // Hold the gate while waiting so fetches stay serialized.
     headroom::Result r = headroom::wait(
         [] { return (uint32_t)heap_caps_get_free_size(MALLOC_CAP_INTERNAL); },

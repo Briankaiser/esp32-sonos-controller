@@ -170,12 +170,7 @@ static size_t fetch_jpeg(const String& url,
     }
 
     s_last_host = host + ":" + String(port) + (use_tls ? " (tls)" : "");
-    tls_gate::Guard tls_guard(use_tls);
-    if (!tls_guard.ok()) {
-        Serial.println("[Art] TLS busy for 30 s (lyrics fetch in flight) — skipping this art fetch");
-        s_last_fetch_ms = millis() - t_start;
-        return 0;
-    }
+    // The fetch gate is held by the caller (fetch_and_decode) through the decode.
     diag::Scope diag_fetch(diag::kArtFetch | (use_tls ? diag::kArtTls : 0u));
 
     // Pick the transport. WiFiClientSecure carries the TLS stack (heavier); only
@@ -319,6 +314,14 @@ static void fetch_and_decode(const String& url,
                              const String& speaker_ip,
                              uint16_t      speaker_port) {
     if (!s_jpeg_buf || !s_pixel_buf) return;
+
+    // One heavy fetch at a time across art and lyrics, held through the decode.
+    // Plain-HTTP art only needs its turn; secure art also waits for RAM headroom.
+    tls_gate::Guard fetch_guard(true, 30000, url.substring(0, 5).equalsIgnoreCase("https"));
+    if (!fetch_guard.ok()) {
+        Serial.println("[Art] fetch gate busy for 30 s (lyrics fetch in flight) — skipping this art fetch");
+        return;
+    }
 
     size_t fetched = fetch_jpeg(url, speaker_ip, speaker_port);
     if (fetched == 0) {

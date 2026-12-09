@@ -841,8 +841,9 @@ bool screens::now_playing_update(const sonos::PlaybackState& state) {
 void screens::now_playing_refresh_art() {
     if (!s_art_img) return;  // screen not built yet
     ArtState art = art::snapshot();
-    if (art.version != s_art_version && art.pixels != nullptr) {
-        s_art_version               = art.version;
+    if (art.version == s_art_version) return;
+    s_art_version = art.version;
+    if (art.pixels != nullptr) {
         s_art_dsc.header.magic      = LV_IMAGE_HEADER_MAGIC;
         s_art_dsc.header.cf         = LV_COLOR_FORMAT_RGB565;  // matches TJpgDec JD_FORMAT=1
         s_art_dsc.header.w          = art.w;
@@ -852,10 +853,14 @@ void screens::now_playing_refresh_art() {
         s_art_dsc.data              = art.pixels;
         lv_image_set_src(s_art_img, &s_art_dsc);
         lv_obj_remove_flag(s_art_img, LV_OBJ_FLAG_HIDDEN);
-        lv_color_t adjusted = accent::adjusted_for_legibility(
-            art.accent, lv_color_hex(0x1A1A1A));
-        accent::set(adjusted, 400);
+    } else {
+        // Art was cleared (fetch failed or the track has none): show the placeholder,
+        // never the previous track's image.
+        lv_image_set_src(s_art_img, nullptr);
+        lv_obj_add_flag(s_art_img, LV_OBJ_FLAG_HIDDEN);
     }
+    lv_color_t adjusted = accent::adjusted_for_legibility(art.accent, lv_color_hex(0x1A1A1A));
+    accent::set(adjusted, 400);
 }
 
 // ── now_playing_refresh_lyrics ───────────────────────────────────────────────

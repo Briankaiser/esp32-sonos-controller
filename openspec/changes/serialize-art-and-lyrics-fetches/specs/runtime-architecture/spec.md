@@ -19,7 +19,7 @@ The device SHALL NOT run a lyrics fetch at the same time as an album-art fetch o
 
 - **WHEN** an album-art fetch is requested while a lyrics fetch is running
 - **THEN** the art fetch starts only after the lyrics fetch has finished
-- **AND** if the lyrics fetch outlasts the bounded wait, the art fetch gives up for that attempt and the current image stays
+- **AND** if the lyrics fetch outlasts the bounded wait, the art fetch gives up for that attempt and the placeholder is shown
 
 #### Scenario: Plain art when internal RAM is low
 

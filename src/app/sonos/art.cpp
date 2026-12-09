@@ -310,17 +310,19 @@ static size_t fetch_jpeg(const String& url,
 
 // ── Decode ────────────────────────────────────────────────────────────────────
 
-static void fetch_and_decode(const String& url,
+// Returns true only when new art was decoded and published; every failure returns
+// false and the caller shows the placeholder rather than the previous track's art.
+static bool fetch_and_decode(const String& url,
                              const String& speaker_ip,
                              uint16_t      speaker_port) {
-    if (!s_jpeg_buf || !s_pixel_buf) return;
+    if (!s_jpeg_buf || !s_pixel_buf) return false;
 
     // One heavy fetch at a time across art and lyrics, held through the decode.
     // Plain-HTTP art only needs its turn; secure art also waits for RAM headroom.
     tls_gate::Guard fetch_guard(true, 30000, url.substring(0, 5).equalsIgnoreCase("https"));
     if (!fetch_guard.ok()) {
         Serial.println("[Art] fetch gate busy for 30 s (lyrics fetch in flight) — skipping this art fetch");
-        return;
+        return false;
     }
 
     size_t fetched = fetch_jpeg(url, speaker_ip, speaker_port);
@@ -332,11 +334,11 @@ static void fetch_and_decode(const String& url,
             Serial.printf("[Art] empty response from %s (%lums%s)\n",
                           s_last_host.c_str(), (unsigned long)s_last_fetch_ms,
                           s_last_fetch_stalled ? ", stalled" : "");
-        return;
+        return false;
     }
     if (fetched >= art::kArtJpegBufBytes) {
         Serial.printf("[Art] JPEG too large (>= %u bytes)\n", (unsigned)art::kArtJpegBufBytes);
-        return;
+        return false;
     }
 
     // A 2xx body that isn't actually a JPEG (rare text placeholder, or a partial
@@ -345,14 +347,14 @@ static void fetch_and_decode(const String& url,
     if (fetched < 2 || s_jpeg_buf[0] != 0xFF || s_jpeg_buf[1] != 0xD8) {
         Serial.printf("[Art] not a JPEG (%u bytes, starts 0x%02X 0x%02X)\n",
                       (unsigned)fetched, s_jpeg_buf[0], s_jpeg_buf[1]);
-        return;
+        return false;
     }
 
     // Open JPEG from RAM
     if (!s_jpeg.openRAM(s_jpeg_buf, (int)fetched, jpeg_draw)) {
         Serial.printf("[Art] JPEGDEC openRAM failed (%u bytes, %lums)\n",
                       (unsigned)fetched, (unsigned long)s_last_fetch_ms);
-        return;
+        return false;
     }
 
     int img_w = s_jpeg.getWidth();
@@ -372,7 +374,7 @@ static void fetch_and_decode(const String& url,
     if ((uint32_t)dec_w * dec_h * 2u > art::kArtPixelBufBytes) {
         Serial.printf("[Art] decoded size %ux%u too large for buffer\n", dec_w, dec_h);
         s_jpeg.close();
-        return;
+        return false;
     }
 
     s_decoded_w = dec_w;
@@ -401,7 +403,7 @@ static void fetch_and_decode(const String& url,
                           (unsigned)fetched, (unsigned long)s_last_fetch_ms,
                           s_last_fetch_stalled ? ", stalled" : "");
         }
-        return;
+        return false;
     }
 
     lv_color_t accent = extract_dominant(s_pixel_buf, dec_w, dec_h);
@@ -419,6 +421,7 @@ static void fetch_and_decode(const String& url,
                   dec_w, dec_h,
                   (unsigned)accent.red, (unsigned)accent.green, (unsigned)accent.blue,
                   (unsigned long)s_last_fetch_ms, (unsigned long)decode_ms);
+    return true;
 }
 
 static void (*s_background_hook)() = nullptr;
@@ -436,7 +439,11 @@ static void art_task_body(void* /*arg*/) {
         sonos::PlaybackState pb  = sonos::playback::snapshot();
         ArtState             cur = art::snapshot();
 
-        if (pb.album_art_uri.isEmpty() || pb.album_art_uri == cur.uri) continue;
+        if (pb.album_art_uri.isEmpty()) {
+            art::clear();            // a track without art shows the placeholder, not the last track's art
+            continue;
+        }
+        if (pb.album_art_uri == cur.uri) continue;
 
         SonosState st = sonos::state::snapshot();
         if (st.home_room_idx < 0 || st.home_room_idx >= (int)st.speakers.size()) continue;
@@ -459,7 +466,7 @@ static void art_task_body(void* /*arg*/) {
                 if (s.uuid == pb.group_coordinator_uuid) { src = &s; break; }
             }
         }
-        fetch_and_decode(pb.album_art_uri, src->ip, src->port);
+        if (!fetch_and_decode(pb.album_art_uri, src->ip, src->port)) art::clear();
     }
 }
 
@@ -493,6 +500,18 @@ void art::set_background_hook(void (*hook)()) { s_background_hook = hook; }
 
 void art::notify_new_uri() {
     if (s_art_task_handle) xTaskNotifyGive(s_art_task_handle);
+}
+
+void art::clear() {
+    xSemaphoreTake(s_mutex, portMAX_DELAY);
+    if (s_state.pixels != nullptr || !s_state.uri.isEmpty()) {
+        s_state.pixels = nullptr;
+        s_state.w = s_state.h = 0;
+        s_state.accent = ArtState().accent;     // back to the default accent
+        s_state.uri = "";
+        s_state.version++;
+    }
+    xSemaphoreGive(s_mutex);
 }
 
 ArtState art::snapshot() {

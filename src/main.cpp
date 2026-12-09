@@ -268,8 +268,9 @@ static void sonos_task(void* /*arg*/) {
                 {
                     sonos::PlaybackState pb  = sonos::playback::snapshot();
                     ArtState             art_cur = art::snapshot();
-                    if (!pb.album_art_uri.isEmpty() && pb.album_art_uri != art_cur.uri) {
-                        art::notify_new_uri();
+                    if (!pb.album_art_uri.isEmpty() ? pb.album_art_uri != art_cur.uri
+                                                    : !art_cur.uri.isEmpty()) {
+                        art::notify_new_uri();     // new art, or art that must now be cleared
                     }
                     // Signal lyrics task when the track identity changes. The task
                     // itself de-dupes and caches negatives, so a bare notify on any

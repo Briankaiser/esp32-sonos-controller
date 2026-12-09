@@ -23,6 +23,7 @@ namespace art {
     // Background work to run on the art task (at least once a second, between
     // art fetches). Set once at startup, before start_task().
     void     set_background_hook(void (*hook)());
+    void     clear();               // drop the displayed art: the UI shows the placeholder (no-op if none)
     void     notify_new_uri();      // wake art_task to fetch/decode (sonos task only)
     ArtState snapshot();            // any task
 }

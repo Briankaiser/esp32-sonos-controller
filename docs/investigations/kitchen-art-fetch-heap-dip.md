@@ -120,6 +120,15 @@ dips), and Kitchen (weaker link, -76 to -50 dBm) shows no benefit. Later builds 
 behaviours at once (update work on the art worker, stack changes), so they cannot be compared. Conclusion: no proven
 effect; kept because it costs nothing on a mains-powered controller and removes one source of bursty receive buffers.
 
+## Update 2026-12-09 (headroom wait, result)
+
+`add-tls-fetch-memory-admission` has run for about 3 days on both controllers (every build since `e37bba6`). The
+counters `tls_headroom_waited` and `tls_headroom_gave_up` stayed **0** on both, including through dips (Bathroom
+floor 1,088 B, Kitchen 288 B). Internal free RAM was therefore always above the 40 KB threshold when a secure
+fetch started, and the dips come from the fetch's own spike (a lyrics fetch costs 17-23 KB) landing on other
+activity, which a pre-start check cannot prevent. The wait is correct and harmless but did not reduce dips; it only
+matters if idle free RAM ever drops below 40 KB at a fetch start.
+
 ## Hypotheses
 
 1. **WiFi/lwIP receive buffers.** A large download over a weak link fills TCP

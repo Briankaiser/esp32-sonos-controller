@@ -81,8 +81,8 @@
 - [x] 11.2 `pio test -e test_native` passes
 - [x] 11.3 `openspec validate --all --strict` is clean
 - [ ] 11.4 Hardware: enable on a bench unit with the mock server; verify notice, install, reboot, confirmation, `/status` fields
-- [ ] 11.5 Hardware: bad signature, tampered image, downgrade, rc-on-production and wrong-board all refuse without changing the running image
-- [ ] 11.6 Hardware: forced crash on the new image rolls back (done 2026-12-09 via LAN, `crowpanel_21_round_crashtest`); second rollback blocks the version and a LAN install clears the block (still open: needs an online install, so the bench build + mock server)
+- [x] 11.5 Hardware (2026-12-09, bench build + mock server on Bathroom; all refused, running image unchanged: signature_invalid, digest_mismatch, downgrade_refused, channel_mismatch, board_mismatch, plus not_found, redirect_refused, oversize): bad signature, tampered image, downgrade, rc-on-production and wrong-board all refuse without changing the running image
+- [x] 11.6 Hardware (2026-12-09): forced crash on the new image rolls back; second rollback blocks the version (15 checks, 2 downloads); LAN install clears the block (next check downloaded it again)
 - [ ] 11.7 Hardware: WiFi down on first boot leaves the image pending without a reboot; turning the setting off mid-download aborts cleanly
 - [ ] 11.8 Hardware: signed LAN push and online pull of the same release leave two devices on identical images; a bare image needs the override; a legacy controller crosses over
 - [ ] 11.9 Hardware: key rotation — install a release that swaps the trusted set; the dropped key is refused and the new key accepted, over both transports

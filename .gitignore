@@ -36,3 +36,4 @@ dist/
 # Generated at build time by scripts/embed_keys.py
 src/services/release/trusted_keys_generated.h
 src/services/release/device/bench_ca_generated.h
+build/mock-release/

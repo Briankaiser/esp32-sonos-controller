@@ -69,7 +69,14 @@ def setup(out_dir, host, header_path=CA_HEADER):
     openssl("req", "-newkey", "rsa:2048", "-nodes",
             "-keyout", p("server.key"), "-out", p("server.csr"), "-subj", "/CN=" + host)
     with open(p("ext.cnf"), "w") as f:
-        f.write("subjectAltName=DNS:%s,DNS:localhost,IP:127.0.0.1\nbasicConstraints=CA:FALSE\nauthorityKeyIdentifier=keyid\n" % host)
+        # A bare IPv4 address (the bench host on a LAN) must appear as an IP SAN;
+        # a DNS SAN holding an address never matches.
+        try:
+            socket.inet_aton(host)
+            first = "IP:%s,DNS:localhost" % host
+        except OSError:
+            first = "DNS:%s,DNS:localhost,IP:127.0.0.1" % host
+        f.write("subjectAltName=%s\nbasicConstraints=CA:FALSE\nauthorityKeyIdentifier=keyid\n" % first)
     openssl("x509", "-req", "-in", p("server.csr"), "-CA", p("ca.pem"), "-CAkey", p("ca.key"),
             "-CAcreateserial", "-out", p("server.pem"), "-days", "365", "-sha256", "-extfile", p("ext.cnf"))
     pem = open(p("ca.pem")).read()

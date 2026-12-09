@@ -85,12 +85,24 @@ private:
 };
 
 // Splits "https://host/path" (port 443 only). Returns false for anything else.
-bool split_url(const char* url, String* host, String* path) {
+bool split_url(const char* url, String* host, uint16_t* port, String* path) {
     if (strncmp(url, "https://", 8) != 0) return false;
     const char* h = url + 8;
     const char* slash = strchr(h, '/');
     String hostport = slash ? String(h).substring(0, slash - h) : String(h);
-    if (hostport.indexOf(':') >= 0) return false;      // only the default port
+    *port = 443;
+    const int colon = hostport.indexOf(':');
+    if (colon >= 0) {
+#ifdef OPENSONOS_BENCH_UPDATES
+        // Bench builds only: the mock release server listens on a non-default port.
+        const long p = hostport.substring(colon + 1).toInt();
+        if (p <= 0 || p > 65535) return false;
+        *port = static_cast<uint16_t>(p);
+        hostport = hostport.substring(0, colon);
+#else
+        return false;                                  // only the default port
+#endif
+    }
     if (hostport.isEmpty()) return false;
     *host = hostport;
     *path = slash ? String(slash) : String("/");
@@ -154,7 +166,8 @@ Net::Status HttpsNet::get(const char* url, size_t max_bytes, BodySink sink, void
     for (int hop = 0; hop <= kMaxRedirects; ++hop) {
         if (!url_allowed(current.c_str())) return Status::kRedirectRefused;
         String host, path;
-        if (!split_url(current.c_str(), &host, &path)) return Status::kRedirectRefused;
+        uint16_t port = 443;
+        if (!split_url(current.c_str(), &host, &port, &path)) return Status::kRedirectRefused;
 
         // One TLS session at a time: the client for this hop is destroyed (freeing
         // its internal RAM) before the next hop's is created.
@@ -175,7 +188,7 @@ Net::Status HttpsNet::get(const char* url, size_t max_bytes, BodySink sink, void
         http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
         const char* wanted[] = {"Location"};
         http.collectHeaders(wanted, 1);
-        if (!http.begin(client, host, 443, path, true)) return Status::kUnreachable;
+        if (!http.begin(client, host, port, path, true)) return Status::kUnreachable;
 
         const int code = http.GET();
         if (code < 0) {

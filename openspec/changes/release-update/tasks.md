@@ -43,7 +43,7 @@
 
 ## 6. Rollback
 
-- [ ] 6.1 Confirm on hardware that the bootloader rolls back an unconfirmed image on reset
+- [x] 6.1 Confirm on hardware that the bootloader rolls back an unconfirmed image on reset (2026-12-09: crash-test image installed over the LAN on Bathroom; device returned to rc.15 with `rolled_back` and `pending_verify` false)
 - [x] 6.2 Override `verifyRollbackLater()`; confirm the image after WiFi up + 60 s of interface task, for online and LAN installs alike; no self-reboot while WiFi is down
 - [x] 6.3 NVS rolled-back-version memory (one retry, then blocked); cleared by a LAN install; `rolled_back` reported after the rollback boot
 - [x] 6.4 One install at a time (shared lock in the flash sink) and no install while the running image is unconfirmed, online and LAN alike
@@ -82,7 +82,7 @@
 - [x] 11.3 `openspec validate --all --strict` is clean
 - [ ] 11.4 Hardware: enable on a bench unit with the mock server; verify notice, install, reboot, confirmation, `/status` fields
 - [ ] 11.5 Hardware: bad signature, tampered image, downgrade, rc-on-production and wrong-board all refuse without changing the running image
-- [ ] 11.6 Hardware: forced crash on the new image rolls back; second rollback blocks the version; LAN install clears the block
+- [ ] 11.6 Hardware: forced crash on the new image rolls back (done 2026-12-09 via LAN, `crowpanel_21_round_crashtest`); second rollback blocks the version and a LAN install clears the block (still open: needs an online install, so the bench build + mock server)
 - [ ] 11.7 Hardware: WiFi down on first boot leaves the image pending without a reboot; turning the setting off mid-download aborts cleanly
 - [ ] 11.8 Hardware: signed LAN push and online pull of the same release leave two devices on identical images; a bare image needs the override; a legacy controller crosses over
 - [ ] 11.9 Hardware: key rotation — install a release that swaps the trusted set; the dropped key is refused and the new key accepted, over both transports

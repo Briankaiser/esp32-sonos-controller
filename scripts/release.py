@@ -37,6 +37,7 @@ CHANNELS = ("production", "prerelease")
 FW_MARKER = b"OPENSONOS_FW_VERSION:"
 BOARD_MARKER = b"OPENSONOS_BOARD:"
 BENCH_MARKER = b"OPENSONOS_BENCH_UPDATES_ENABLED"
+BENCH_CRASH_MARKER = b"OPENSONOS_BENCH_CRASH_ENABLED"
 DEFAULT_PASSPHRASE_ENV = "OPENSONOS_KEY_PASSPHRASE"
 
 PRODUCTION_RE = re.compile(r"^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$")
@@ -216,6 +217,8 @@ def check_image(data, version, board):
         raise ReleaseError("%s: image reports board %r" % (board, b))
     if BENCH_MARKER in data:
         raise ReleaseError("%s: image contains the bench update-test option" % board)
+    if BENCH_CRASH_MARKER in data:
+        raise ReleaseError("%s: image contains the crash-test option" % board)
 
 
 # --------------------------------------------------------------------------- #

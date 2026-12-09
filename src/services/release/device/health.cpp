@@ -13,6 +13,12 @@
 // startup) so the bootloader can roll it back if it never proves healthy.
 extern "C" bool verifyRollbackLater() { return true; }
 
+#ifdef OPENSONOS_BENCH_CRASH_UNCONFIRMED
+// Test-only (env crowpanel_21_round_crashtest, never released): the marker keeps
+// scripts/release.py from ever shipping this image.
+extern "C" const char kBenchCrashMarker[] __attribute__((used)) = "OPENSONOS_BENCH_CRASH_ENABLED";
+#endif
+
 namespace release::health {
 namespace {
 volatile uint32_t s_last_heartbeat_ms = 0;
@@ -50,6 +56,13 @@ void heartbeat() { s_last_heartbeat_ms = millis(); }
 void tick() {
     if (!s_pending) return;
     const uint32_t now = millis();
+#ifdef OPENSONOS_BENCH_CRASH_UNCONFIRMED
+    if (now > 15000) {
+        Serial.printf("[Health] %s: aborting while unconfirmed\n", kBenchCrashMarker);
+        Serial.flush();
+        abort();
+    }
+#endif
     if (!ready_to_confirm(true, WiFi.status() == WL_CONNECTED, now, now - s_last_heartbeat_ms)) return;
     if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
         s_pending = false;

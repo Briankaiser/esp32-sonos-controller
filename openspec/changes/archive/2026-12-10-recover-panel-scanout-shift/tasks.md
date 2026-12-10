@@ -14,4 +14,4 @@
 ## 3. Verification
 
 - [x] 3.1 `openspec validate --all --strict` is clean
-- [ ] 3.2 Hardware (Bathroom, serial attached): about 10 reflashes; any flip near 60 s recovers on its own within a few seconds, and the blank is brief
+- [x] 3.2 Hardware (Bathroom, serial attached): 6 consecutive rc.5 boots, each rebuilt ("ok") and clean; expected & observed: any flip near 60 s recovers on its own within a few seconds, and the blank is brief

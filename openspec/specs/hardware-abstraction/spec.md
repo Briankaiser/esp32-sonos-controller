@@ -3,9 +3,7 @@
 ## Purpose
 
 Isolates every board-specific display, touch, and rotary-input detail behind a single per-board display profile, so that supporting a panel of a different resolution, physical size, or shape means adding a board support package and a build environment rather than editing any screen.
-
 ## Requirements
-
 ### Requirement: Single Board Selected Per Firmware Image
 
 Each firmware image SHALL be built for exactly one board. The build SHALL select exactly one board support package, and SHALL fail with a diagnostic naming the available board identifiers when zero or more than one is selected.
@@ -80,3 +78,20 @@ The display profile SHALL declare whether a rotary encoder and a touch digitizer
 
 - **WHEN** a firmware image is built for a board declaring no encoder
 - **THEN** the image contains no encoder-handling code path
+
+### Requirement: Display Recovers From A Flash-Write Scan-Out Shift
+
+The board support package SHALL provide an operation that rebuilds the panel's RGB output and repaints the screen, and the firmware SHALL run it on the interface task after a firmware-image confirmation write, so that a scan-out left shifted by the flash write returns to alignment without a reboot or power cycle. On a board with no real scan-out the operation SHALL be a no-op.
+
+#### Scenario: Confirm write is followed by a display rebuild
+- **WHEN** the running image is confirmed and flash is written
+- **THEN** the interface task rebuilds the panel's RGB output and repaints the full screen once
+
+#### Scenario: Shifted display recovers
+- **WHEN** the confirm write has left the picture shifted (white band, edge flicker)
+- **THEN** the picture is aligned again after the rebuild, with no power cycle
+
+#### Scenario: Reference stub is unaffected
+- **WHEN** the rectangular reference board runs the same code
+- **THEN** the rebuild operation does nothing
+

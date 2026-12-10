@@ -17,6 +17,10 @@ void heartbeat();
 // for the required time. Never reboots.
 void tick();
 
+// True once after the running image was confirmed (a flash write that can leave the
+// panel's scan-out shifted). The interface task polls this and rebuilds the display.
+bool take_flash_write_event();
+
 // The persisted rolled-back-version memory, for the updater.
 RollbackMemory load_rollback_memory();
 

@@ -1,15 +1,21 @@
 ## Context
 
-The shift survives UI redraws, so it is in the RGB DMA stream, not the framebuffer. With a bounce buffer, a late refill (PSRAM, flash or Wi-Fi contention at boot) can leave the DMA permanently offset. The IDF driver documents `esp_lcd_rgb_panel_restart()` for exactly this; `CONFIG_LCD_RGB_RESTART_IN_VSYNC` is enabled in this toolchain but does not self-trigger on this fault.
+Flash writes disable the CPU cache for tens of milliseconds. The RGB driver's interrupt code runs from flash in this toolchain, so a missed bounce-buffer refill can leave the scan-out permanently shifted. The prebuilt IDF libraries cannot be reconfigured here (no IRAM-safe ISR).
+
+## Findings (live, on a bad display)
+
+- Panel `reinit`, `hwreset` and `powercycle`: screen flashes, band stays. The panel is not at fault.
+- DMA restart (`esp_lcd_rgb_panel_restart`, `ESP_OK` every call, every 2 s): no effect.
+- Delete and rebuild the RGB panel (`esp_lcd_panel_del` + `begin()`): clears it.
 
 ## Decisions
 
-- An LVGL timer (2000 ms) in `bsp::display_init()` calls `esp_lcd_rgb_panel_restart()`. LVGL timers run on the interface task, so no new task and no architecture-rule change. The call only sets a flag; the driver restarts at the next vsync.
-- The panel handle is a private member of `Arduino_ESP32RGBPanel`. Access it with `#define private public` around that one include in `board.cpp`. Rejected: forking the library (maintenance), re-creating the panel ourselves (large change).
-- Remove the boot-time LCD power cycle: it did not prevent recurrence.
+- Rebuild once, after the confirm write, on the interface task so no LVGL flush races the framebuffer swap. `health::tick()` raises a flag; the UI loop polls it.
+- The rebuild costs about half a second of blank panel, once per install.
+- Reach the private panel handle with `#define private public` around the library include in `board.cpp` only. Rejected: forking the library.
+- Keep the test-only debug env for validation; it is never released.
 
 ## Risks
 
-- The periodic restart might visibly blink. Mitigation: check on hardware; lengthen the interval or restart only on a shifted-picture trigger if it does.
-- If the shift does not recover with a restart, the cause is elsewhere (panel init, timing) and this change does not fix it.
-- The `private` hack depends on the library layout; guarded by a build check against the library version.
+- Only the confirm write is covered. A different runtime flash write could shift the picture too; none has been seen.
+- If `begin()` fails after the delete, the panel stays black until reboot (the driver aborts on init error, which reboots).

@@ -1,13 +1,17 @@
 ## ADDED Requirements
 
-### Requirement: Shifted Panel Scan-Out Recovers Without A Power Cycle
+### Requirement: Display Recovers From A Flash-Write Scan-Out Shift
 
-The board support package for an RGB-parallel panel SHALL restart the panel's display DMA periodically while the interface runs, so that a scan-out that has shifted relative to the panel frame returns to alignment within a few seconds without a power cycle. The restart SHALL NOT run on a task other than the interface task, and SHALL NOT produce a visible artefact when the scan-out is already aligned.
+The board support package SHALL provide an operation that rebuilds the panel's RGB output and repaints the screen, and the firmware SHALL run it on the interface task after a firmware-image confirmation write, so that a scan-out left shifted by the flash write returns to alignment without a reboot or power cycle. On a board with no real scan-out the operation SHALL be a no-op.
 
-#### Scenario: A shifted scan-out recovers
-- **WHEN** the panel scan-out is shifted after a software reboot
-- **THEN** the picture returns to alignment within 10 seconds without a power cycle
+#### Scenario: Confirm write is followed by a display rebuild
+- **WHEN** the running image is confirmed and flash is written
+- **THEN** the interface task rebuilds the panel's RGB output and repaints the full screen once
 
-#### Scenario: Aligned display is unaffected
-- **WHEN** the scan-out is aligned
-- **THEN** the periodic restart produces no visible flicker or tearing
+#### Scenario: Shifted display recovers
+- **WHEN** the confirm write has left the picture shifted (white band, edge flicker)
+- **THEN** the picture is aligned again after the rebuild, with no power cycle
+
+#### Scenario: Reference stub is unaffected
+- **WHEN** the rectangular reference board runs the same code
+- **THEN** the rebuild operation does nothing

@@ -69,6 +69,13 @@ void suppress_touch_until_release();
 bool pop_event(InputEvent& evt);
 
 
+/**
+ * Tear down and rebuild the panel's RGB output, then repaint the whole screen.
+ * A flash write can leave the scan-out permanently shifted; only a rebuild clears it.
+ * Interface task only. Blanks the panel for roughly half a second.
+ */
+void rebuild_display();
+
 #ifdef OPENSONOS_BENCH_DISPLAY_DEBUG
 /** Test-only: try a panel recovery on a live display ("restart", "reinit",
  *  "hwreset", "powercycle"). Returns false for an unknown op. NEVER released. */

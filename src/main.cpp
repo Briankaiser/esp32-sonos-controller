@@ -339,6 +339,7 @@ static void ui_task(void* /*arg*/) {
     // Event loop
     for (;;) {
         release::health::heartbeat();
+        if (release::health::take_flash_write_event()) bsp::rebuild_display();
         // Show a static overlay the moment a firmware write begins and quiesce all
         // further rendering — flash writes are CPU-intensive and stall mid-flush,
         // so zero dirty regions == zero flicker during the update.

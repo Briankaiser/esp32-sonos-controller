@@ -13,7 +13,7 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 
 ### Fixed
 
-- A display that comes up with a white band and edge flicker after a software reboot now recovers within seconds instead of needing a power cycle ([recover-panel-scanout-shift](openspec/changes/recover-panel-scanout-shift/)).
+- A display left with a white band and edge flicker after a firmware install now recovers by itself, after a half-second blank, instead of needing a power cycle ([recover-panel-scanout-shift](openspec/changes/recover-panel-scanout-shift/)).
 
 ### Changed
 

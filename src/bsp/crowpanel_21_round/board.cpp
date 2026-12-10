@@ -4,7 +4,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 // Arduino_ESP32RGBPanel keeps its esp_lcd panel handle private; we need it for
-// esp_lcd_rgb_panel_restart() (see s_scanout_restart_cb). Confined to this include.
+// esp_lcd_panel_del() in bsp::rebuild_display(). Confined to this include.
 #define private public
 #include <Arduino_GFX_Library.h>
 #undef private
@@ -182,18 +182,6 @@ static void lvgl_flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px
     lv_display_flush_ready(disp);
 }
 
-static void scanout_restart_cb(lv_timer_t*) {
-    static uint32_t s_calls = 0;
-    esp_err_t err = s_rgb_bus._panel_handle
-                        ? esp_lcd_rgb_panel_restart(s_rgb_bus._panel_handle)
-                        : ESP_ERR_INVALID_STATE;
-    // Log the first few results, then only failures, so serial shows the call works.
-    if (s_calls < 3 || err != ESP_OK) {
-        Serial.printf("[BSP] scan-out restart #%u -> %s\n", (unsigned)s_calls, esp_err_to_name(err));
-    }
-    s_calls++;
-}
-
 // ── LVGL touch read callback ─────────────────────────────────────────────────
 
 // Set true by bsp::suppress_touch_until_release(); the callback reports RELEASED
@@ -295,6 +283,13 @@ void bsp::init() {
     ledcWrite(pins::BACKLIGHT, 0);
 }
 
+#ifdef OPENSONOS_BENCH_DISPLAY_DEBUG
+static volatile bool s_debug_rebuild = false;
+static void debug_rebuild_cb(lv_timer_t*) {
+    if (s_debug_rebuild) { s_debug_rebuild = false; bsp::rebuild_display(); }
+}
+#endif
+
 lv_display_t* bsp::display_init() {
     // Allocate draw buffers in PSRAM
     s_buf1 = static_cast<uint16_t*>(
@@ -322,13 +317,27 @@ lv_display_t* bsp::display_init() {
                            kBufPixels * sizeof(uint16_t),
                            LV_DISPLAY_RENDER_MODE_PARTIAL);
 
-    // A bounce-buffer underrun (PSRAM/flash/Wi-Fi contention) can leave the RGB DMA
-    // permanently offset (white band, edge flicker) until power cycle. Restarting the
-    // DMA realigns it at the next vsync. Runs on the UI task as an LVGL timer.
-    lv_timer_create(scanout_restart_cb, 2000, nullptr);
+#ifdef OPENSONOS_BENCH_DISPLAY_DEBUG
+    lv_timer_create(debug_rebuild_cb, 250, nullptr);   // UI task polls the debug request
+#endif
 
     lv_tick_set_cb(lvgl_tick_ms);  // millis() returns unsigned long; wrapper gives uint32_t
     return s_disp;
+}
+
+void bsp::rebuild_display() {
+    // A flash write (cache disabled) can make the RGB DMA miss refills and leave the
+    // scan-out permanently shifted: white band, edge flicker. Panel reset/re-init and
+    // DMA restart do not clear it; only rebuilding the RGB panel does. UI task only,
+    // so no LVGL flush can race the framebuffer swap.
+    esp_lcd_panel_del(s_rgb_bus._panel_handle);
+    s_rgb_bus._panel_handle = nullptr;
+    const bool ok = s_gfx.begin();
+    if (ok) {
+        s_gfx.fillScreen(0x0000);
+        lv_obj_invalidate(lv_screen_active());   // repaint everything into the new framebuffer
+    }
+    Serial.printf("[BSP] display rebuilt after flash write: %s\n", ok ? "ok" : "FAILED");
 }
 
 void bsp::input_init() {
@@ -393,7 +402,7 @@ static void debug_hw_reset() {
 
 bool bsp::debug_display_op(const char* op) {
     Serial.printf("[Debug] OPENSONOS_BENCH_DISPLAY_DEBUG op=%s\n", op);
-    if (!strcmp(op, "restart"))  { esp_lcd_rgb_panel_restart(s_rgb_bus._panel_handle); return true; }
+    if (!strcmp(op, "rebegin"))  { s_debug_rebuild = true; return true; }
     if (!strcmp(op, "reinit"))   { debug_reinit_panel(); return true; }
     if (!strcmp(op, "hwreset"))  { debug_hw_reset(); debug_reinit_panel(); return true; }
     if (!strcmp(op, "powercycle")) {

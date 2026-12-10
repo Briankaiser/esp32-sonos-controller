@@ -1,16 +1,17 @@
 ## 1. Implementation
 
-- [x] 1.1 Remove the boot-time LCD power cycle from `bsp::init()`
-- [x] 1.2 Add the 2 s LVGL timer that calls `esp_lcd_rgb_panel_restart()` on the panel handle
-- [x] 1.3 Both PlatformIO envs build (`crowpanel_21_round`, `ref_rect_stub`)
-- [x] 1.4 Replace the CHANGELOG `[Unreleased]` Fixed entry with this behaviour
+- [x] 1.1 `bsp::rebuild_display()` on the round board (delete RGB panel, `begin()`, repaint); no-op on the stub
+- [x] 1.2 `health` raises a flash-write event after the confirm; the interface loop polls it and rebuilds
+- [x] 1.3 Remove the boot-time LCD power cycle and the periodic DMA restart
+- [x] 1.4 Both PlatformIO envs build; host tests pass
+- [x] 1.5 CHANGELOG `[Unreleased]` entry
 
 ## 2. Diagnosis (test-only tooling, never released)
 
-- [x] 2.0 Add the `crowpanel_21_round_displaydebug` env with `GET /debug/display?op=restart|reinit|hwreset|powercycle`, refused by `release.py`
-- [ ] 2.0a On a live bad display, find which op (if any) recovers it; the fix then runs that op after any flash write
+- [x] 2.1 `crowpanel_21_round_displaydebug` env with `GET /debug/display?op=reinit|hwreset|powercycle|rebegin`, refused by `release.py`
+- [x] 2.2 On a live bad display: panel-side ops and DMA restart fail; `rebegin` clears it
 
 ## 3. Verification
 
 - [x] 3.1 `openspec validate --all --strict` is clean
-- [ ] 3.2 Hardware (Bathroom, serial attached): reflash loop; if a shifted display appears, it recovers within 10 s without a power cycle; no visible flicker otherwise
+- [ ] 3.2 Hardware (Bathroom, serial attached): about 10 reflashes; any flip near 60 s recovers on its own within a few seconds, and the blank is brief

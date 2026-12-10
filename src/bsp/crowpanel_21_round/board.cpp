@@ -3,7 +3,12 @@
 
 #include <Arduino.h>
 #include <Wire.h>
+// Arduino_ESP32RGBPanel keeps its esp_lcd panel handle private; we need it for
+// esp_lcd_rgb_panel_restart() (see s_scanout_restart_cb). Confined to this include.
+#define private public
 #include <Arduino_GFX_Library.h>
+#undef private
+#include <esp_lcd_panel_rgb.h>
 #include <PCF8574.h>
 #include <lvgl.h>
 #include <esp_heap_caps.h>
@@ -177,6 +182,10 @@ static void lvgl_flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px
     lv_display_flush_ready(disp);
 }
 
+static void scanout_restart_cb(lv_timer_t*) {
+    if (s_rgb_bus._panel_handle) esp_lcd_rgb_panel_restart(s_rgb_bus._panel_handle);
+}
+
 // ── LVGL touch read callback ─────────────────────────────────────────────────
 
 // Set true by bsp::suppress_touch_until_release(); the callback reports RELEASED
@@ -255,15 +264,9 @@ void bsp::init() {
     // Pre-set output-pin values before begin() so they take effect immediately.
     s_pcf.begin();
 
-    // LCD power cycle. A software reboot (e.g. after a firmware install) leaves the
-    // panel powered and the expander latched, so the panel never restarts from an
-    // unpowered state; that left it out of sync until a physical power cycle.
-    // Cycling here makes every boot start like a cold boot. Backlight is still off.
-    s_pcf.write(pins::PCF_LCD_PWR, LOW);
-    delay(200);
+    // LCD power on
     s_pcf.write(pins::PCF_LCD_PWR, HIGH);
     delay(100);
-    Serial.println("[BSP] LCD power cycled");
 
     // LCD reset pulse
     s_pcf.write(pins::PCF_LCD_RST, HIGH);  delay(50);
@@ -310,6 +313,11 @@ lv_display_t* bsp::display_init() {
                            s_buf1, s_buf2,
                            kBufPixels * sizeof(uint16_t),
                            LV_DISPLAY_RENDER_MODE_PARTIAL);
+
+    // A bounce-buffer underrun (PSRAM/flash/Wi-Fi contention) can leave the RGB DMA
+    // permanently offset (white band, edge flicker) until power cycle. Restarting the
+    // DMA realigns it at the next vsync. Runs on the UI task as an LVGL timer.
+    lv_timer_create(scanout_restart_cb, 2000, nullptr);
 
     lv_tick_set_cb(lvgl_tick_ms);  // millis() returns unsigned long; wrapper gives uint32_t
     return s_disp;

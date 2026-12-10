@@ -13,7 +13,7 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 
 ### Fixed
 
-- The display no longer comes back distorted after a software reboot such as a firmware install; the panel is now power-cycled on every boot ([power-cycle-lcd-on-boot](openspec/changes/power-cycle-lcd-on-boot/)).
+- A display that comes up with a white band and edge flicker after a software reboot now recovers within seconds instead of needing a power cycle ([recover-panel-scanout-shift](openspec/changes/recover-panel-scanout-shift/)).
 
 ### Changed
 

@@ -255,9 +255,15 @@ void bsp::init() {
     // Pre-set output-pin values before begin() so they take effect immediately.
     s_pcf.begin();
 
-    // LCD power on
+    // LCD power cycle. A software reboot (e.g. after a firmware install) leaves the
+    // panel powered and the expander latched, so the panel never restarts from an
+    // unpowered state; that left it out of sync until a physical power cycle.
+    // Cycling here makes every boot start like a cold boot. Backlight is still off.
+    s_pcf.write(pins::PCF_LCD_PWR, LOW);
+    delay(200);
     s_pcf.write(pins::PCF_LCD_PWR, HIGH);
     delay(100);
+    Serial.println("[BSP] LCD power cycled");
 
     // LCD reset pulse
     s_pcf.write(pins::PCF_LCD_RST, HIGH);  delay(50);

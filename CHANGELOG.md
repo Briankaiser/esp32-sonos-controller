@@ -11,6 +11,10 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 
 ## [Unreleased]
 
+### Fixed
+
+- The display no longer comes back distorted after a software reboot such as a firmware install; the panel is now power-cycled on every boot ([power-cycle-lcd-on-boot](openspec/changes/power-cycle-lcd-on-boot/)).
+
 ### Changed
 
 - When album art cannot be loaded, or a track has none, the now-playing screen shows the placeholder instead of the previous track's art ([show-placeholder-on-art-failure](openspec/changes/show-placeholder-on-art-failure/)).

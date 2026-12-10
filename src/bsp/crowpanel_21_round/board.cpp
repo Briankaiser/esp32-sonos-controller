@@ -381,3 +381,26 @@ bool bsp::pop_event(InputEvent& evt) {
     }
     return xQueueReceive(s_evt_queue, &evt, 0) == pdTRUE;
 }
+
+#ifdef OPENSONOS_BENCH_DISPLAY_DEBUG
+// Test-only live recovery attempts for the scan-out shift investigation. Referenced
+// in the printf so the linker keeps the marker that scripts/release.py refuses.
+static void debug_reinit_panel() { s_init_bus.batchOperation(kST7701InitOps, sizeof(kST7701InitOps)); }
+static void debug_hw_reset() {
+    s_pcf.write(pins::PCF_LCD_RST, LOW);   delay(20);
+    s_pcf.write(pins::PCF_LCD_RST, HIGH);  delay(120);
+}
+
+bool bsp::debug_display_op(const char* op) {
+    Serial.printf("[Debug] OPENSONOS_BENCH_DISPLAY_DEBUG op=%s\n", op);
+    if (!strcmp(op, "restart"))  { esp_lcd_rgb_panel_restart(s_rgb_bus._panel_handle); return true; }
+    if (!strcmp(op, "reinit"))   { debug_reinit_panel(); return true; }
+    if (!strcmp(op, "hwreset"))  { debug_hw_reset(); debug_reinit_panel(); return true; }
+    if (!strcmp(op, "powercycle")) {
+        s_pcf.write(pins::PCF_LCD_PWR, LOW);  delay(300);
+        s_pcf.write(pins::PCF_LCD_PWR, HIGH); delay(100);
+        debug_hw_reset(); debug_reinit_panel(); return true;
+    }
+    return false;
+}
+#endif

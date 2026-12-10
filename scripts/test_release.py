@@ -207,6 +207,9 @@ class Making(Base):
     def test_crash_test_marker_aborts(self):
         self._refused(FAKE_EXTRA="OPENSONOS_BENCH_CRASH_ENABLED")
 
+    def test_display_debug_marker_aborts(self):
+        self._refused(FAKE_EXTRA="OPENSONOS_BENCH_DISPLAY_DEBUG")
+
     def test_build_failure_aborts_everything(self):
         def failing(repo, env_name, version):
             if env_name == "beta":

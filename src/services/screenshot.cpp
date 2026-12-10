@@ -1,4 +1,7 @@
 #include "screenshot.h"
+#ifdef OPENSONOS_BENCH_DISPLAY_DEBUG
+#include "../bsp/bsp.h"
+#endif
 
 #include <esp_heap_caps.h>
 #include <lvgl.h>
@@ -105,6 +108,13 @@ void poll() {
 
 void register_handler(WebServer& server) {
     s_srv = &server;
+
+#ifdef OPENSONOS_BENCH_DISPLAY_DEBUG
+    server.on("/debug/display", HTTP_GET, []() {
+        bool ok = bsp::debug_display_op(s_srv->arg("op").c_str());
+        s_srv->send(ok ? 200 : 400, "text/plain", ok ? "done\n" : "unknown op\n");
+    });
+#endif
 
     server.on("/screenshot", HTTP_GET, []() {
         if (!s_bmp_buf || !s_done || !s_mutex) {

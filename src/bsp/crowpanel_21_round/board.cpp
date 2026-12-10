@@ -183,7 +183,15 @@ static void lvgl_flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px
 }
 
 static void scanout_restart_cb(lv_timer_t*) {
-    if (s_rgb_bus._panel_handle) esp_lcd_rgb_panel_restart(s_rgb_bus._panel_handle);
+    static uint32_t s_calls = 0;
+    esp_err_t err = s_rgb_bus._panel_handle
+                        ? esp_lcd_rgb_panel_restart(s_rgb_bus._panel_handle)
+                        : ESP_ERR_INVALID_STATE;
+    // Log the first few results, then only failures, so serial shows the call works.
+    if (s_calls < 3 || err != ESP_OK) {
+        Serial.printf("[BSP] scan-out restart #%u -> %s\n", (unsigned)s_calls, esp_err_to_name(err));
+    }
+    s_calls++;
 }
 
 // ── LVGL touch read callback ─────────────────────────────────────────────────

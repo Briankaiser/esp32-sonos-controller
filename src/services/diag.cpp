@@ -142,8 +142,8 @@ void append_names(String& out, uint32_t mask) {
 
 void diag::begin() {
     heap_caps_register_failed_alloc_callback(on_alloc_failed);
-    xTaskCreatePinnedToCore(watcher, "Diag", 3072, nullptr, 1, nullptr, 0);
-    task_stacks::track("Diag", 3072);
+    xTaskCreatePinnedToCore(watcher, "Diag", 4096, nullptr, 1, nullptr, 0);
+    task_stacks::track("Diag", 4096);
 }
 
 void diag::mark(uint32_t bits) {

@@ -485,7 +485,8 @@ static void event_task(void* /*arg*/) {
 }
 
 void sonos::eventing::start_task() {
-    xTaskCreatePinnedToCore(event_task, "GENA", 8 * 1024, nullptr,
+    xTaskCreatePinnedToCore(event_task, "GENA", 5 * 1024,   // peak 3.1 KB
+                            nullptr,
                             /*priority=*/3, nullptr, /*core=*/0);
-    task_stacks::track("GENA", 8 * 1024);
+    task_stacks::track("GENA", 5 * 1024);
 }

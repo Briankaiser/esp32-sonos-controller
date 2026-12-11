@@ -46,9 +46,9 @@
  */
 
 static constexpr uint32_t kUiTaskStackBytes    = 12 * 1024;
-static constexpr uint32_t kSonosTaskStackBytes = 16 * 1024;
-static constexpr uint32_t kCmdTaskStackBytes    = 8 * 1024;
-static constexpr uint32_t kWebTaskStackBytes    = 8 * 1024;
+static constexpr uint32_t kSonosTaskStackBytes = 8 * 1024;   // peak 5.0 KB
+static constexpr uint32_t kCmdTaskStackBytes    = 6 * 1024;   // peak 3.5 KB
+static constexpr uint32_t kWebTaskStackBytes    = 6 * 1024;   // peak 3.4 KB
 static constexpr UBaseType_t kUiTaskPriority    = 5;
 static constexpr UBaseType_t kCmdTaskPriority   = 4;   // above sonos_task so commands preempt polls
 static constexpr UBaseType_t kSonosTaskPriority = 3;
@@ -599,7 +599,9 @@ void setup() {
     // eventing::healthy() flips true.
     sonos::eventing::start_task();
 
-    // main task (Arduino's setup/loop) is not needed after this point
+    // main task (Arduino's setup/loop) is not needed after this point: delete it so
+    // its 8 KB internal-RAM stack is returned. loop() below is never reached.
+    vTaskDelete(nullptr);
 }
 
 void loop() {

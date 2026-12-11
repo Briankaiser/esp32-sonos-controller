@@ -21,7 +21,7 @@ static constexpr uint32_t kFetchTimeoutMs    = 8000;         // bounded — best
 static constexpr uint32_t kFetchStallMs      = 4000;         // bail if no read progress
 static constexpr uint32_t kRetryBackoffMs    = 20000;        // don't hammer after a transient miss
 static constexpr uint32_t kDurationToleranceS = 3;           // trust gate window
-static constexpr uint32_t kTaskStackBytes    = 12u * 1024u;
+static constexpr uint32_t kTaskStackBytes    = 6u * 1024u;   // peak 3.9 KB
 
 // ── Statics (lyrics task + mutex-guarded published state) ─────────────────────
 

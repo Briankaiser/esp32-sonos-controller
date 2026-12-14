@@ -7,5 +7,5 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Hardware: both devices on the new build exercise favorites, group/ungroup, volume, Settings, streaming and local playback; every task's `min_free` stays at least 1 KB
-- [ ] 2.2 Compare the internal-RAM floor and dip counts with the rc.5 soak (308 B and 836 B)
+- [x] 2.1 Hardware: both devices on the new build exercise favorites, group/ungroup, volume, Settings, streaming and local playback; every task's `min_free` stays at least 1 KB
+- [x] 2.2 Compare the internal-RAM floor and dip counts with the rc.5 soak (308 B and 836 B)

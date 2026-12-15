@@ -11,14 +11,16 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-15
+
 ### Fixed
 
-- A display left with a white band and edge flicker after a firmware install now recovers by itself, after a half-second blank, instead of needing a power cycle ([recover-panel-scanout-shift](openspec/changes/recover-panel-scanout-shift/)).
-- Sonos Radio album art, which arrives as a progressive JPEG the decoder cannot render, now shows the placeholder instead of streaked garbage ([reject-progressive-art](openspec/changes/reject-progressive-art/)).
+- A display left with a white band and edge flicker after a firmware install now recovers by itself, after a half-second blank, instead of needing a power cycle ([recover-panel-scanout-shift](openspec/changes/archive/2026-12-10-recover-panel-scanout-shift/)).
+- Sonos Radio album art, which arrives as a progressive JPEG the decoder cannot render, now shows the placeholder instead of streaked garbage ([reject-progressive-art](openspec/changes/archive/2026-12-15-reject-progressive-art/)).
 
 ### Changed
 
-- When album art cannot be loaded, or a track has none, the now-playing screen shows the placeholder instead of the previous track's art ([show-placeholder-on-art-failure](openspec/changes/show-placeholder-on-art-failure/)).
+- When album art cannot be loaded, or a track has none, the now-playing screen shows the placeholder instead of the previous track's art ([show-placeholder-on-art-failure](openspec/changes/archive/2026-12-15-show-placeholder-on-art-failure/)).
 
 ## [0.1.0] - 2026-12-09
 

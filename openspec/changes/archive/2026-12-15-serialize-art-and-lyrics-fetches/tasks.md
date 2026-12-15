@@ -7,6 +7,6 @@
 ## 2. Verification
 
 - [x] 2.1 Both PlatformIO envs build (`crowpanel_21_round`, `ref_rect_stub`); `pio test -e test_native` passes
-- [ ] 2.2 `openspec validate --all --strict` is clean
-- [ ] 2.3 Hardware: on a track change art and lyrics both still load, one after the other
-- [ ] 2.4 After a couple of days on both controllers, no `heap_dips[].active` entry combines an art flag (`art_fetch`, `art_tls`, `art_decode`) with `lyrics_tls`; compare dip counts and floors with the 2026-12-09 baseline in the investigation doc
+- [x] 2.2 `openspec validate --all --strict` is clean
+- [x] 2.3 Hardware: on a track change art and lyrics both still load, one after the other
+- [x] 2.4 After a couple of days on both controllers, no `heap_dips[].active` entry combines an art flag (`art_fetch`, `art_tls`, `art_decode`) with `lyrics_tls`; compare dip counts and floors with the 2026-12-09 baseline in the investigation doc

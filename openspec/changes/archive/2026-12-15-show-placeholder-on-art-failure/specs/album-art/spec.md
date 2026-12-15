@@ -29,10 +29,11 @@ When a track's album art URL is available, the device SHALL fetch the JPEG from 
 
 ### Requirement: Non-Image Art Responses Are Rejected Without Decoding
 
-The device SHALL NOT pass a non-image response body to the JPEG decoder. If the
-art request returns a non-2xx HTTP status, or returns a body that is not a JPEG
-image, the device SHALL discard the response and show the placeholder rather
-than the previously displayed art. The device SHALL NOT crash, reboot, or render
+The device SHALL NOT pass a non-image response body to the JPEG decoder, and
+SHALL NOT pass a JPEG the decoder cannot render correctly. If the art request
+returns a non-2xx HTTP status, returns a body that is not a JPEG image, or
+returns a progressive JPEG, the device SHALL discard the response and show the
+placeholder rather than the previously displayed art. The device SHALL NOT crash, reboot, or render
 corrupted output as a result.
 
 #### Scenario: Art URL returns an HTTP error
@@ -48,3 +49,10 @@ corrupted output as a result.
 - **THEN** the device rejects it without decoding
 - **AND** the device does not crash or render corrupted pixels
 - **AND** the album art area shows the placeholder
+
+#### Scenario: Art is a progressive JPEG
+
+- **WHEN** the art request returns a 2xx response whose body is a progressive
+  JPEG (for example Sonos Radio station art)
+- **THEN** the device rejects it without decoding
+- **AND** the placeholder is shown instead of streaked or partial pixels

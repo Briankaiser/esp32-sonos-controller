@@ -14,6 +14,7 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 ### Fixed
 
 - A display left with a white band and edge flicker after a firmware install now recovers by itself, after a half-second blank, instead of needing a power cycle ([recover-panel-scanout-shift](openspec/changes/recover-panel-scanout-shift/)).
+- Sonos Radio album art, which arrives as a progressive JPEG the decoder cannot render, now shows the placeholder instead of streaked garbage ([reject-progressive-art](openspec/changes/reject-progressive-art/)).
 
 ### Changed
 

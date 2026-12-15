@@ -13,6 +13,7 @@
 #include <freertos/task.h>
 #include <lvgl.h>
 #include <JPEGDEC.h>
+#include "jpeg_probe.h"
 
 // ── Statics ──────────────────────────────────────────────────────────────────
 
@@ -347,6 +348,14 @@ static bool fetch_and_decode(const String& url,
     if (fetched < 2 || s_jpeg_buf[0] != 0xFF || s_jpeg_buf[1] != 0xD8) {
         Serial.printf("[Art] not a JPEG (%u bytes, starts 0x%02X 0x%02X)\n",
                       (unsigned)fetched, s_jpeg_buf[0], s_jpeg_buf[1]);
+        return false;
+    }
+
+    // JPEGDEC decodes baseline JPEGs only; a progressive file (Sonos Radio art)
+    // decodes just its first DC scan and renders as streaked garbage. Reject it
+    // so the placeholder shows instead.
+    if (sonos::jpeg_probe::is_progressive_jpeg(s_jpeg_buf, fetched)) {
+        Serial.printf("[Art] progressive JPEG unsupported (%u bytes)\n", (unsigned)fetched);
         return false;
     }
 

@@ -9,4 +9,4 @@
 
 - [x] 2.1 Both PlatformIO envs build (`crowpanel_21_round`, `ref_rect_stub`); `pio test -e test_native` passes
 - [x] 2.2 `openspec validate --all --strict` is clean
-- [ ] 2.3 Hardware: Bathroom on the same Sonos Radio station shows the placeholder; capture `/screenshot`
+- [x] 2.3 Hardware: Bathroom on the same Sonos Radio station shows the placeholder; capture `/screenshot`

@@ -8,5 +8,5 @@
 ## 2. Verification
 
 - [x] 2.1 Both PlatformIO envs build (`crowpanel_21_round`, `ref_rect_stub`); `pio test -e test_native` passes
-- [ ] 2.2 `openspec validate --all --strict` is clean
-- [ ] 2.3 Hardware: a track whose art fails (or has none) shows the placeholder, then the next track's art appears normally; capture `/screenshot` of the placeholder state
+- [x] 2.2 `openspec validate --all --strict` is clean
+- [x] 2.3 Hardware: a track whose art fails (or has none) shows the placeholder, then the next track's art appears normally; capture `/screenshot` of the placeholder state

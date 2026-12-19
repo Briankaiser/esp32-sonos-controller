@@ -286,7 +286,10 @@ void bsp::init() {
 #ifdef OPENSONOS_BENCH_DISPLAY_DEBUG
 static volatile bool s_debug_rebuild = false;
 static void debug_rebuild_cb(lv_timer_t*) {
-    if (s_debug_rebuild) { s_debug_rebuild = false; bsp::rebuild_display(); }
+    if (s_debug_rebuild) {
+        s_debug_rebuild = false;
+        Serial.printf("[BSP] debug rebuild: %s\n", bsp::rebuild_display() ? "ok" : "FAILED");
+    }
 }
 #endif
 
@@ -325,7 +328,7 @@ lv_display_t* bsp::display_init() {
     return s_disp;
 }
 
-void bsp::rebuild_display() {
+bool bsp::rebuild_display() {
     // A flash write (cache disabled) can make the RGB DMA miss refills and leave the
     // scan-out permanently shifted: white band, edge flicker. Panel reset/re-init and
     // DMA restart do not clear it; only rebuilding the RGB panel does. UI task only,
@@ -337,7 +340,7 @@ void bsp::rebuild_display() {
         s_gfx.fillScreen(0x0000);
         lv_obj_invalidate(lv_screen_active());   // repaint everything into the new framebuffer
     }
-    Serial.printf("[BSP] display rebuilt after flash write: %s\n", ok ? "ok" : "FAILED");
+    return ok;
 }
 
 void bsp::input_init() {

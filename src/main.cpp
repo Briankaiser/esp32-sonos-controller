@@ -11,6 +11,7 @@
 #include "ui/screens/fault_overlay.h"
 #include "ui/nav.h"
 #include "services/prefs.h"
+#include "services/display_recovery.h"
 #include "services/portal.h"
 #include "services/screenshot.h"
 #include "services/ota.h"
@@ -334,12 +335,12 @@ static void ui_task(void* /*arg*/) {
     s_active_scr = scr;
     screens::now_playing_init_art();
 
+    display_recovery::take();   // anything raised before the panel existed needs no rebuild
     bsp::backlight(200);
 
     // Event loop
     for (;;) {
         release::health::heartbeat();
-        if (release::health::take_flash_write_event()) bsp::rebuild_display();
         // Show a static overlay the moment a firmware write begins and quiesce all
         // further rendering — flash writes are CPU-intensive and stall mid-flush,
         // so zero dirty regions == zero flicker during the update.
@@ -368,6 +369,14 @@ static void ui_task(void* /*arg*/) {
             lv_obj_delete(s_ota_overlay);
             s_ota_overlay = nullptr;
             lv_obj_invalidate(lv_screen_active());
+        }
+
+        // A flash write may have shifted the panel's scan-out. Rebuild now, unless the
+        // screen is dark: the wake path rebuilds before the backlight comes on, and the
+        // request stays pending until then. Never mid-firmware-write (handled above).
+        if (!screens::now_playing_is_idle()) {
+            const display_recovery::Reason r = display_recovery::take();
+            if (r != display_recovery::Reason::kNone) display_recovery::rebuild_now(r);
         }
 
         // If idle and a touch is active, wake the display and suppress this touch

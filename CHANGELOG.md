@@ -11,6 +11,10 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 
 ## [Unreleased]
 
+### Fixed
+
+- A display left with a white band and edge flicker now recovers on wake from idle, after a settings change, and after a failed firmware update, instead of only after an install; the wake rebuild finishes before the backlight comes on, so no blank is seen ([rebuild-panel-on-wake](openspec/changes/rebuild-panel-on-wake/)).
+
 ## [0.1.1] - 2026-12-15
 
 ### Fixed

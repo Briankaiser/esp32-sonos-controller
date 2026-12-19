@@ -5,6 +5,7 @@
 #include <new>
 #include <esp_heap_caps.h>
 #include "services/prefs.h"
+#include "services/display_recovery.h"
 #include "services/fw_version.h"
 #include "services/release/lan_upload.h"
 #include "services/release/state.h"
@@ -42,7 +43,13 @@ static void end_request() {
     s_ota_auth = false;
 }
 
-void set_active(bool active) { s_ota_active.store(active, std::memory_order_release); }
+void set_active(bool active) {
+    if (active) { s_ota_active.store(true, std::memory_order_release); return; }
+    // A write that ends without rebooting (failed or aborted) can leave the panel's
+    // scan-out shifted; a successful install reboots and never gets here.
+    if (s_ota_active.exchange(false, std::memory_order_acq_rel))
+        display_recovery::request(display_recovery::Reason::kFirmwareWrite);
+}
 
 void register_handler(WebServer& server) {
     s_srv = &server;

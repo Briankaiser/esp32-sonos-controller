@@ -8,6 +8,7 @@
 #include "../state.h"
 #include "../../fw_version.h"
 #include "../../prefs.h"
+#include "../../display_recovery.h"
 
 // Keep the new image pending (do not let the Arduino core auto-confirm it at
 // startup) so the bootloader can roll it back if it never proves healthy.
@@ -51,14 +52,6 @@ void assess_at_boot() {
     }
 }
 
-static volatile bool s_flash_write_event = false;
-
-bool take_flash_write_event() {
-    const bool e = s_flash_write_event;
-    s_flash_write_event = false;
-    return e;
-}
-
 void heartbeat() { s_last_heartbeat_ms = millis(); }
 
 void tick() {
@@ -78,7 +71,7 @@ void tick() {
         state::set_result(Result::kInstalled);
         prefs::clear_rollback_memory();   // a confirmed boot ends any earlier block
         Serial.println("[Health] image confirmed");
-        s_flash_write_event = true;   // flash was just written; see bsp::rebuild_display
+        display_recovery::request(display_recovery::Reason::kConfirm);   // flash was just written; see bsp::rebuild_display
     }
 }
 

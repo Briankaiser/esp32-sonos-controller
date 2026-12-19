@@ -11,6 +11,7 @@
 #include "../../app/lyrics/service.h"
 #include "../../app/sonos/state.h"
 #include "../../bsp/bsp.h"
+#include "../../services/display_recovery.h"
 #include <lvgl.h>
 #include <math.h>
 
@@ -109,6 +110,18 @@ static void update_lyric_highlight(uint32_t pos_s) {
 static uint32_t           s_idle_timer_start   = 0;
 static bool               s_is_idle            = false;
 static constexpr uint32_t kIdleTimeoutMs       = 5u * 60u * 1000u;
+
+// Leave idle. A flash write while the screen was dark may have shifted the panel's
+// scan-out, so rebuild it and paint a finished frame before the backlight comes on:
+// the rebuild's blank interval is never visible. UI task only.
+static void wake_display() {
+    s_is_idle = false;
+    s_idle_timer_start = millis();
+    sonos::playback::idle_mode(false);
+    display_recovery::rebuild_now(display_recovery::Reason::kWake);
+    lv_refr_now(nullptr);
+    bsp::backlight(200);
+}
 
 // ── Interpolation timer (fires every 1 s on UI task) ─────────────────────────
 
@@ -709,10 +722,7 @@ bool screens::now_playing_is_idle() {
 
 void screens::now_playing_wake_from_touch() {
     if (s_is_idle) {
-        s_is_idle = false;
-        s_idle_timer_start = millis();
-        sonos::playback::idle_mode(false);
-        bsp::backlight(200);
+        wake_display();
         // Consume the waking tap so it doesn't trigger a button/overlay
         bsp::suppress_touch_until_release();
     }
@@ -733,11 +743,7 @@ bool screens::now_playing_update(const sonos::PlaybackState& state) {
     // Reset idle timer while playing; wake from idle when playback resumes
     if (state.transport_state == sonos::TransportState::Playing) {
         s_idle_timer_start = millis();
-        if (s_is_idle) {
-            s_is_idle = false;
-            sonos::playback::idle_mode(false);
-            bsp::backlight(200);
-        }
+        if (s_is_idle) wake_display();
     }
 
     // Dismiss loading overlay on first real state (one-shot, never reappears)

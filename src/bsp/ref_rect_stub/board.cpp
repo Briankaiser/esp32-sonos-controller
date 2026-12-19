@@ -74,8 +74,9 @@ void bsp::backlight(uint8_t brightness) {
     ledcWrite(pins::BACKLIGHT, brightness);
 }
 
-void bsp::rebuild_display() {
+bool bsp::rebuild_display() {
     // Reference stub has no real scan-out — no-op.
+    return true;
 }
 
 void bsp::suppress_touch_until_release() {

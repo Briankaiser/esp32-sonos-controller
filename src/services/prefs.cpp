@@ -1,5 +1,6 @@
 #include "prefs.h"
 #include <Preferences.h>
+#include "display_recovery.h"
 
 namespace {
     constexpr const char* kNs    = "opensonos";
@@ -55,6 +56,7 @@ void prefs::set_home_room(const String& uuid) {
     p.begin(kNs, false);
     p.putString(kRoom, uuid);
     p.end();
+    display_recovery::request(display_recovery::Reason::kSettings);   // a flash write; see bsp::rebuild_display
     Serial.printf("[Prefs] home_room set to %s\n", uuid.c_str());
 }
 
@@ -71,6 +73,7 @@ void prefs::set_group_volume_mode(bool whole_group) {
     p.begin(kNs, false);
     p.putBool(kGvol, whole_group);
     p.end();
+    display_recovery::request(display_recovery::Reason::kSettings);   // a flash write; see bsp::rebuild_display
     Serial.printf("[Prefs] group_volume_mode set to %s\n", whole_group ? "whole_group" : "home_room_only");
 }
 
@@ -87,6 +90,7 @@ void prefs::set_lyrics_enabled(bool on) {
     p.begin(kNs, false);
     p.putBool(kLyrics, on);
     p.end();
+    display_recovery::request(display_recovery::Reason::kSettings);   // a flash write; see bsp::rebuild_display
     Serial.printf("[Prefs] lyrics_enabled set to %s\n", on ? "on" : "off");
 }
 
@@ -111,6 +115,7 @@ void prefs::set_online_update_enabled(bool on) {
     p.begin(kNs, false);
     p.putBool(kOuOn, on);
     p.end();
+    display_recovery::request(display_recovery::Reason::kSettings);   // a flash write; see bsp::rebuild_display
     Serial.printf("[Prefs] online_update_enabled set to %s\n", on ? "on" : "off");
 }
 
@@ -127,6 +132,7 @@ void prefs::set_update_channel(uint8_t channel) {
     p.begin(kNs, false);
     p.putUChar(kOuChan, channel == 1 ? 1 : 0);
     p.end();
+    display_recovery::request(display_recovery::Reason::kSettings);   // a flash write; see bsp::rebuild_display
     Serial.printf("[Prefs] update_channel set to %s\n", channel == 1 ? "prerelease" : "production");
 }
 
@@ -152,6 +158,7 @@ void prefs::set_install_source(uint8_t source, const String& version) {
     p.putUChar(kInstSrc, source <= 3 ? source : 0);
     p.putString(kInstVer, version);
     p.end();
+    display_recovery::request(display_recovery::Reason::kSettings);   // a flash write; see bsp::rebuild_display
 }
 
 String prefs::rollback_version() {
@@ -176,6 +183,7 @@ void prefs::set_rollback_memory(const String& version, uint8_t count) {
     p.putString(kRbVer, version);
     p.putUChar(kRbCnt, count);
     p.end();
+    display_recovery::request(display_recovery::Reason::kSettings);   // a flash write; see bsp::rebuild_display
 }
 
 void prefs::clear_rollback_memory() {
@@ -184,6 +192,7 @@ void prefs::clear_rollback_memory() {
     p.remove(kRbVer);
     p.remove(kRbCnt);
     p.end();
+    display_recovery::request(display_recovery::Reason::kSettings);   // a flash write; see bsp::rebuild_display
 }
 
 void prefs::store_provisioning(const String& ssid, const String& pass,
@@ -194,6 +203,7 @@ void prefs::store_provisioning(const String& ssid, const String& pass,
     p.putString(kPass, pass);
     p.putString(kOta,  ota);
     p.end();
+    display_recovery::request(display_recovery::Reason::kSettings);   // a flash write; see bsp::rebuild_display
 }
 
 void prefs::factory_reset() {

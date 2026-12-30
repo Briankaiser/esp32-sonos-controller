@@ -22,7 +22,7 @@
 - [x] 4.1 `pio run -e crowpanel_21_round` and `pio run -e ref_rect_stub` both build
 - [x] 4.2 `pio test -e test_native` passes
 - [x] 4.3 `openspec validate --all --strict` is clean
-- [ ] 4.4 Hardware: wake from idle by touch and by starting playback; the backlight comes on over a finished frame with no visible blank, and the log shows `rebuilt (wake): ok` each time
-- [ ] 4.5 Hardware: reproduce the Kitchen case. On the bench build (`crowpanel_21_round_bench` with `scripts/mock_release_server.py`), let an online update install while the screen is idle, then wake; the picture is aligned
+- [x] 4.4 Hardware: wake from idle by touch and by starting playback; the backlight comes on over a finished frame with no visible blank, and the log shows `rebuilt (wake): ok` each time
+- [x] 4.5 Hardware: reproduce the Kitchen case. On the bench build (`crowpanel_21_round_bench` with `scripts/mock_release_server.py`), let an online update install while the screen is idle, then wake; the picture is aligned
 - [ ] 4.6 Hardware: change a setting while the screen is on; the log shows `rebuilt (settings): ok` and the screen is aligned. Attach a `/screenshot` capture after wake
 - [ ] 4.7 Soak on Kitchen and Bathroom with online updates on, watching free heap and the largest free block across repeated wakes

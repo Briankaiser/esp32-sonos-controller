@@ -29,6 +29,14 @@ void test_request_after_take_is_seen_again() {
     display_recovery::request(Reason::kWake);
     TEST_ASSERT_EQUAL(Reason::kWake, display_recovery::take());
 }
+void test_peek_reads_without_clearing() {
+    TEST_ASSERT_EQUAL(Reason::kNone, display_recovery::peek());
+    display_recovery::request(Reason::kSettings);
+    TEST_ASSERT_EQUAL(Reason::kSettings, display_recovery::peek());
+    TEST_ASSERT_EQUAL(Reason::kSettings, display_recovery::peek());
+    TEST_ASSERT_EQUAL(Reason::kSettings, display_recovery::take());
+    TEST_ASSERT_EQUAL(Reason::kNone, display_recovery::peek());
+}
 void test_reason_names_match_the_logged_triggers() {
     TEST_ASSERT_EQUAL_STRING("confirm",        display_recovery::name(Reason::kConfirm));
     TEST_ASSERT_EQUAL_STRING("settings",       display_recovery::name(Reason::kSettings));
@@ -42,6 +50,7 @@ int main(int, char**) {
     RUN_TEST(test_single_request_is_taken_once);
     RUN_TEST(test_burst_coalesces_to_one_take_with_latest_reason);
     RUN_TEST(test_request_after_take_is_seen_again);
+    RUN_TEST(test_peek_reads_without_clearing);
     RUN_TEST(test_reason_names_match_the_logged_triggers);
     return UNITY_END();
 }

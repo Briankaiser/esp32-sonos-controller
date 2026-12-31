@@ -19,6 +19,9 @@ inline std::atomic<uint8_t>& pending_() {
 // Any task. Cheap and lock-free.
 inline void request(Reason r) { pending_().store(static_cast<uint8_t>(r), std::memory_order_release); }
 
+// Interface task only. Returns the pending reason (or kNone) without clearing it.
+inline Reason peek() { return static_cast<Reason>(pending_().load(std::memory_order_acquire)); }
+
 // Interface task only. Returns the pending reason (or kNone) and clears it.
 inline Reason take() { return static_cast<Reason>(pending_().exchange(0, std::memory_order_acq_rel)); }
 

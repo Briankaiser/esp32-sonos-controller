@@ -716,6 +716,18 @@ void screens::now_playing_update_volume_arc(int volume_0_100) {
 
 // ── Idle state interface ──────────────────────────────────────────────────────
 
+// A modal (settings, room picker, group overlay, favorites) is open when any child of
+// lv_layer_top() is visible. The favorites overlay stays as a hidden child between
+// opens, so visibility must be checked, not child count.
+bool screens::now_playing_modal_open() {
+    lv_obj_t* layer = lv_layer_top();
+    const uint32_t n = lv_obj_get_child_count(layer);
+    for (uint32_t i = 0; i < n; i++) {
+        if (!lv_obj_has_flag(lv_obj_get_child(layer, i), LV_OBJ_FLAG_HIDDEN)) return true;
+    }
+    return false;
+}
+
 bool screens::now_playing_is_idle() {
     return s_is_idle;
 }
@@ -775,15 +787,7 @@ bool screens::now_playing_update(const sonos::PlaybackState& state) {
     // NOTE: favorites overlay stays as a hidden child of lv_layer_top() between opens,
     // so we must check visibility, not just child count.
     {
-        bool covered = false;
-        lv_obj_t* layer = lv_layer_top();
-        uint32_t n = lv_obj_get_child_count(layer);
-        for (uint32_t i = 0; i < n; i++) {
-            if (!lv_obj_has_flag(lv_obj_get_child(layer, i), LV_OBJ_FLAG_HIDDEN)) {
-                covered = true;
-                break;
-            }
-        }
+        const bool covered = screens::now_playing_modal_open();
         // Covered by a modal (settings, room picker, favorites, …): don't paint
         // the labels now, and report "not applied" so the caller keeps this
         // state's version pending. The moment the overlay closes, the caller

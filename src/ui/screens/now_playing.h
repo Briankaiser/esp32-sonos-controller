@@ -20,6 +20,7 @@ namespace screens {
     void      now_playing_update_volume_arc(int volume_0_100);  // immediate UI feedback on encoder turn
 
     // Idle state (UI task)
+    bool      now_playing_modal_open();       // true while a modal (settings, pickers, favorites) is visible
     bool      now_playing_is_idle();          // true while the display is idle/off
     void      now_playing_wake_from_touch();  // wake display; consumes the waking tap via BSP
     void      now_playing_dim_transport();    // brief visual feedback after encoder press

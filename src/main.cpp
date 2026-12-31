@@ -374,7 +374,12 @@ static void ui_task(void* /*arg*/) {
         // A flash write may have shifted the panel's scan-out. Rebuild now, unless the
         // screen is dark: the wake path rebuilds before the backlight comes on, and the
         // request stays pending until then. Never mid-firmware-write (handled above).
-        if (!screens::now_playing_is_idle()) {
+        // A settings-write request waits while the settings screen, its pickers or the
+        // favorites screen is open, and runs once when the last closes (no blank after
+        // every toggle). Other reasons run immediately.
+        if (!screens::now_playing_is_idle() &&
+            !(display_recovery::peek() == display_recovery::Reason::kSettings &&
+              screens::now_playing_modal_open())) {
             const display_recovery::Reason r = display_recovery::take();
             if (r != display_recovery::Reason::kNone) display_recovery::rebuild_now(r);
         }

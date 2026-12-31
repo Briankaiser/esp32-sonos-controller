@@ -1,9 +1,9 @@
 ## 1. Implementation
 
-- [ ] 1.1 Add `display_recovery::peek()` (read the pending reason without clearing it) with a host test
-- [ ] 1.2 Add `screens::now_playing_modal_open()` (UI task), reusing the visible-`lv_layer_top()`-child check
-- [ ] 1.3 In the interface loop, leave a pending `kSettings` request in place while a modal is open; take and run it once none is
-- [ ] 1.4 Add an `## [Unreleased]` entry in `CHANGELOG.md` (the settings screen no longer blanks after each change)
+- [x] 1.1 Add `display_recovery::peek()` (read the pending reason without clearing it) with a host test
+- [x] 1.2 Add `screens::now_playing_modal_open()` (UI task), reusing the visible-`lv_layer_top()`-child check
+- [x] 1.3 In the interface loop, leave a pending `kSettings` request in place while a modal is open; take and run it once none is
+- [x] 1.4 Add an `## [Unreleased]` entry in `CHANGELOG.md` (the settings screen no longer blanks after each change)
 
 ## 2. Verification
 

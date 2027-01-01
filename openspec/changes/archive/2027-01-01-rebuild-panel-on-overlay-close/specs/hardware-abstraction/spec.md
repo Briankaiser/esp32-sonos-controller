@@ -31,7 +31,7 @@ A rebuild requested by a stored-setting write SHALL NOT run while the settings s
 - **WHEN** the settings or favorites screen is opened and closed without any stored setting being written
 - **THEN** no rebuild runs
 
-#### Scenario: Setting written while no screen is open
+#### Scenario: Settings write is followed by a display rebuild
 - **WHEN** a stored setting is written while neither the settings screen nor the favorites screen is open (for example a home room chosen over the web)
 - **THEN** the interface task rebuilds the panel's RGB output and repaints the full screen
 

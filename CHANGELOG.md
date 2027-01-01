@@ -13,7 +13,7 @@ archived OpenSpec change that carries the rationale. Design discussion belongs i
 
 ### Changed
 
-- Changing a setting no longer blanks the screen; if any setting was changed, the display rebuilds once when the settings or favorites screen closes ([rebuild-panel-on-overlay-close](openspec/changes/rebuild-panel-on-overlay-close/)).
+- Changing a setting no longer blanks the screen; if any setting was changed, the display rebuilds once when the settings or favorites screen closes ([rebuild-panel-on-overlay-close](openspec/changes/archive/2027-01-01-rebuild-panel-on-overlay-close/)).
 
 ## [0.1.2] - 2026-12-30
 
